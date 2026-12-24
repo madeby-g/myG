@@ -31,9 +31,9 @@ export function buildMonogramPresets(displayName: string) {
     initials,
     presets: [
       { label: 'Electric blue', bg: '#0066FF', fg: '#FFFFFF', url: makeSvgAvatar('#0066FF', '#FFFFFF') },
-      { label: 'Midnight', bg: '#0F172A', fg: '#FFFFFF', url: makeSvgAvatar('#0F172A', '#FFFFFF') },
-      { label: 'Soft blue', bg: '#E6F0FF', fg: '#0066FF', url: makeSvgAvatar('#E6F0FF', '#0066FF') },
-      { label: 'Slate', bg: '#475569', fg: '#FFFFFF', url: makeSvgAvatar('#475569', '#FFFFFF') },
+      { label: 'Midnight', bg: '#0E131D', fg: '#FFFFFF', url: makeSvgAvatar('#0E131D', '#FFFFFF') },
+      { label: 'Soft blue', bg: '#D3E3FD', fg: '#001D4F', url: makeSvgAvatar('#D3E3FD', '#001D4F') },
+      { label: 'Slate', bg: '#444746', fg: '#FFFFFF', url: makeSvgAvatar('#444746', '#FFFFFF') },
     ],
   };
 }
@@ -74,8 +74,8 @@ export function AvatarPicker({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar src={value} name={displayName} size="lg" />
+      <div className="flex flex-wrap items-center gap-5">
+        <UserAvatar src={value} name={displayName} size="lg" expressiveFrame />
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
@@ -88,7 +88,7 @@ export function AvatarPicker({
             type="button"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-medium bg-[#0066FF] hover:bg-[#0052CC] dark:bg-[#0066FF] dark:hover:bg-[#2E8BFF] text-white inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="m3-btn-filled min-h-[40px] px-4 py-2 text-xs font-medium"
           >
             <Upload className="w-3.5 h-3.5" />
             {processingFile ? 'Preparing photo...' : 'Upload photo'}
@@ -98,7 +98,7 @@ export function AvatarPicker({
             type="button"
             disabled={disabled}
             onClick={() => setShowUrlInput((prev) => !prev)}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-normal border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="m3-btn-outlined min-h-[40px] px-4 py-2 text-xs"
           >
             {showUrlInput ? 'Hide URL' : 'Use image URL'}
           </button>
@@ -111,7 +111,7 @@ export function AvatarPicker({
                 setUrlDraft('');
                 void onChange('');
               }}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              className="min-h-[40px] px-3.5 py-2 rounded-full text-xs font-medium text-[#444746] dark:text-[#9BA5B8] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
               Remove
             </button>
@@ -120,10 +120,10 @@ export function AvatarPicker({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs font-normal text-slate-600 dark:text-slate-400">
+        <span className="text-xs font-normal text-[#444746] dark:text-[#9BA5B8]">
           Or pick a monogram
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {presets.map((preset) => {
             const isActive = value === preset.url;
             return (
@@ -136,9 +136,9 @@ export function AvatarPicker({
                   void onChange(preset.url);
                 }}
                 aria-label={`Use ${preset.label} monogram avatar`}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-light cursor-pointer transition-transform hover:scale-105 disabled:opacity-50 ${
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-light cursor-pointer transition-all duration-150 ease-[cubic-bezier(0.34,1.4,0.64,1)] hover:scale-105 active:scale-95 disabled:opacity-50 ${
                   isActive
-                    ? 'ring-2 ring-offset-2 ring-[#0066FF] dark:ring-offset-[#0B0E14]'
+                    ? 'ring-2 ring-offset-2 ring-[#0066FF] dark:ring-[#4D9AFF] ring-offset-white dark:ring-offset-[#1B2333]'
                     : ''
                 }`}
                 style={{ backgroundColor: preset.bg, color: preset.fg }}
@@ -151,7 +151,7 @@ export function AvatarPicker({
       </div>
 
       {showUrlInput && (
-        <div className="flex flex-col sm:flex-row sm:items-end gap-2 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-2.5 pt-1">
           <div className="flex-1">
             <InputField
               id="avatar-url-input"
@@ -167,7 +167,7 @@ export function AvatarPicker({
             type="button"
             disabled={disabled || !urlDraft.trim()}
             onClick={() => void onChange(urlDraft)}
-            className="min-h-[42px] px-4 py-2 rounded-lg text-xs font-medium bg-slate-900 dark:bg-[#0066FF] text-white hover:bg-slate-800 dark:hover:bg-[#2E8BFF] cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="m3-btn-tonal min-h-[46px] px-5 py-2 text-xs font-medium"
           >
             Apply URL
           </button>

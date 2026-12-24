@@ -104,7 +104,8 @@ function detectDeviceName(): string {
 
 function detectTimezone(): string {
   try {
-    return sanitizeString(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', LIMITS.TIMEZONE_MAX);
+    const raw = sanitizeString(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', LIMITS.TIMEZONE_MAX);
+    return raw.length >= 2 ? raw : 'UTC';
   } catch {
     return 'UTC';
   }
@@ -206,19 +207,23 @@ export async function loadOrCreateAccountBundle(
   if (needsBackfill) {
     const admin = isAdminUser(user);
     const backfillPayload: Record<string, unknown> = {
-      accountEmail: sanitizeString(existingData.accountEmail || user.email || '', LIMITS.EMAIL_MAX),
-      approvalStatus: existingData.approvalStatus || (admin ? 'approved' : 'pending'),
-      plusGrantedByAdmin:
-        typeof existingData.plusGrantedByAdmin === 'boolean'
-          ? existingData.plusGrantedByAdmin
-          : admin,
-      canSwitchToPlus:
-        typeof existingData.canSwitchToPlus === 'boolean'
-          ? existingData.canSwitchToPlus
-          : admin,
-      accessCardUsed: typeof existingData.accessCardUsed === 'string' ? existingData.accessCardUsed : '',
       updatedAt: serverTimestamp(),
     };
+    if (typeof existingData.accountEmail !== 'string') {
+      backfillPayload.accountEmail = sanitizeString(user.email || '', LIMITS.EMAIL_MAX);
+    }
+    if (!existingData.approvalStatus) {
+      backfillPayload.approvalStatus = admin ? 'approved' : 'pending';
+    }
+    if (typeof existingData.plusGrantedByAdmin !== 'boolean') {
+      backfillPayload.plusGrantedByAdmin = admin;
+    }
+    if (typeof existingData.canSwitchToPlus !== 'boolean') {
+      backfillPayload.canSwitchToPlus = admin;
+    }
+    if (typeof existingData.accessCardUsed !== 'string') {
+      backfillPayload.accessCardUsed = '';
+    }
     if (admin && !existingData.subscriptionPlan) {
       backfillPayload.subscriptionPlan = 'plus';
     }
@@ -282,10 +287,11 @@ async function initializeNewAccount(
   const avatarUrl = sanitizeString(user.photoURL || '', LIMITS.AVATAR_URL_MAX);
   const accountEmail = sanitizeString(user.email || '', LIMITS.EMAIL_MAX);
   const timezone = detectTimezone();
-  const language = sanitizeString(
+  const rawLang = sanitizeString(
     typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en-US',
     LIMITS.LANGUAGE_MAX,
   );
+  const language = rawLang.length >= 2 ? rawLang : 'en-US';
 
   // Determine approval status (Admin -> approved, valid access card -> approved atomically, else -> pending)
   let cardToRedeem: AccessCard | null = null;
@@ -585,8 +591,14 @@ export async function updateAccountProfile(
     payload.avatarUrl = validateAvatarUrlInput(updates.avatarUrl);
   }
   if (updates.theme !== undefined) payload.theme = updates.theme;
-  if (updates.language !== undefined) payload.language = sanitizeString(updates.language, LIMITS.LANGUAGE_MAX);
-  if (updates.timezone !== undefined) payload.timezone = sanitizeString(updates.timezone, LIMITS.TIMEZONE_MAX);
+  if (updates.language !== undefined) {
+    const cleanLang = sanitizeString(updates.language, LIMITS.LANGUAGE_MAX);
+    if (cleanLang.length >= 2) payload.language = cleanLang;
+  }
+  if (updates.timezone !== undefined) {
+    const cleanTz = sanitizeString(updates.timezone, LIMITS.TIMEZONE_MAX);
+    if (cleanTz.length >= 2) payload.timezone = cleanTz;
+  }
   if (updates.onboardingCompleted !== undefined) payload.onboardingCompleted = updates.onboardingCompleted;
 
   try {
@@ -609,7 +621,7 @@ export interface OnboardingPayload {
   musicTasteSync: boolean;
   crossServiceRecs: boolean;
   productUpdates: boolean;
-  enabledServices: Record<ServiceKey, boolean>;
+  enabledServices: Partial<Record<ServiceKey, boolean>>;
   familyInvites: Array<{ name: string; email: string; role: FamilyRole }>;
 }
 
@@ -627,6 +639,11 @@ export async function completeOnboarding(uid: string, input: OnboardingPayload):
 
   const cleanAvatar = validateAvatarUrlInput(input.avatarUrl);
   const cleanCountry = sanitizeString(input.country || 'United States', LIMITS.COUNTRY_MAX);
+
+  const existingServicesSnap = await getDocs(
+    query(collection(db, 'users', uid, 'services'), where('ownerId', '==', uid), limit(25)),
+  );
+  const existingServiceKeys = new Set(existingServicesSnap.docs.map((d) => d.id));
 
   const batch = writeBatch(db);
 
@@ -653,11 +670,25 @@ export async function completeOnboarding(uid: string, input: OnboardingPayload):
 
   for (const item of SERVICE_CATALOG) {
     const enabled = Boolean(input.enabledServices[item.key]);
-    batch.update(doc(db, 'users', uid, 'services', item.key), {
-      enabled,
-      lastUsedLabel: enabled ? 'Active · Added in setup' : 'Paused in setup',
-      updatedAt: serverTimestamp(),
-    });
+    const serviceRef = doc(db, 'users', uid, 'services', item.key);
+    if (existingServiceKeys.has(item.key)) {
+      batch.update(serviceRef, {
+        enabled,
+        lastUsedLabel: enabled ? 'Active · Added in setup' : 'Paused in setup',
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(serviceRef, {
+        ownerId: uid,
+        serviceKey: item.key,
+        enabled,
+        syncData: item.key !== 'search',
+        notifications: item.key === 'mail' || item.key === 'home' || item.key === 'portal',
+        lastUsedLabel: enabled ? 'Active · Added in setup' : 'Paused in setup',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
   }
 
   for (const invite of input.familyInvites.slice(0, 4)) {
@@ -892,13 +923,34 @@ export async function updateServicePrefs(
   serviceId: string,
   updates: Partial<Pick<ConnectedService, 'enabled' | 'syncData' | 'notifications' | 'lastUsedLabel'>>,
 ): Promise<void> {
+  const path = `users/${uid}/services/${serviceId}`;
+  const ref = doc(db, 'users', uid, 'services', serviceId);
   try {
-    await updateDoc(doc(db, 'users', uid, 'services', serviceId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        ...updates,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        serviceKey: serviceId as ServiceKey,
+        enabled: updates.enabled ?? true,
+        syncData: updates.syncData ?? (serviceId !== 'search'),
+        notifications:
+          updates.notifications ??
+          (serviceId === 'mail' || serviceId === 'home' || serviceId === 'portal'),
+        lastUsedLabel: sanitizeString(
+          updates.lastUsedLabel || 'Linked with myG',
+          LIMITS.SHORT_LABEL_MAX,
+        ),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/services/${serviceId}`);
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

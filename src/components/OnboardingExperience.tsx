@@ -48,7 +48,7 @@ import {
 } from '../lib/passkeys';
 import { LunaMark } from './LunaMark';
 import { AvatarPicker } from './AvatarPicker';
-import { InputField, SelectField, SettingRow, ToggleSwitch } from './ui/Primitives';
+import { InputField, LinearMeter, SelectField, SettingRow, ToggleSwitch } from './ui/Primitives';
 
 interface OnboardingExperienceProps {
   user: User;
@@ -123,18 +123,15 @@ export function OnboardingExperience({
   const webAuthnReady = isWebAuthnSupported();
 
   // Step 4: Active services out of the box
-  const [enabledServices, setEnabledServices] = useState<Record<ServiceKey, boolean>>(() => {
-    const map: Record<ServiceKey, boolean> = {
-      portal: true,
-      home: true,
-      search: true,
-      music: true,
-      mail: true,
-      drive: true,
-      studio: true,
-    };
+  const [enabledServices, setEnabledServices] = useState<Partial<Record<ServiceKey, boolean>>>(() => {
+    const map: Partial<Record<ServiceKey, boolean>> = {};
+    for (const item of SERVICE_CATALOG) {
+      map[item.key] = true;
+    }
     for (const svc of services) {
-      map[svc.serviceKey] = svc.enabled;
+      if (SERVICE_CATALOG.some((item) => item.key === svc.serviceKey)) {
+        map[svc.serviceKey] = svc.enabled;
+      }
     }
     return map;
   });
@@ -159,6 +156,7 @@ export function OnboardingExperience({
   const [redeemCardInput, setRedeemCardInput] = useState('');
   const [redeemingCard, setRedeemingCard] = useState(false);
   const [unlockedByCard, setUnlockedByCard] = useState(false);
+  const [cardActivatedPlan, setCardActivatedPlan] = useState<SubscriptionPlanId | null>(null);
 
   const canChoosePaid =
     isAdmin || account.canSwitchToPlus || account.plusGrantedByAdmin || unlockedByCard;
@@ -240,6 +238,9 @@ export function OnboardingExperience({
       setUnlockedByCard(card.grantsPlus);
       if (card.grantsPlus) {
         setSelectedPlan('plus');
+        setCardActivatedPlan('plus');
+      } else {
+        setCardActivatedPlan('free');
       }
       onToast(
         card.grantsPlus
@@ -282,9 +283,10 @@ export function OnboardingExperience({
     setSubmitting(true);
     setStepError(null);
     try {
+      const currentServerPlan = cardActivatedPlan ?? account.subscriptionPlan;
       if (
         canChoosePaid &&
-        (selectedPlan !== account.subscriptionPlan ||
+        (selectedPlan !== currentServerPlan ||
           selectedCycle !== account.billingCycle ||
           (selectedPlan === 'plus' &&
             selectedStorageTier !== (account.plusStorageTier || '200gb')))
@@ -325,40 +327,43 @@ export function OnboardingExperience({
     }
   };
 
-  const activeServiceCount = Object.values(enabledServices).filter(Boolean).length;
+  const activeServiceCount = SERVICE_CATALOG.filter((s) => Boolean(enabledServices[s.key])).length;
+  const progressPercent = ((step + 1) / STEPS.length) * 100;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100">
-      <header className="h-16 px-4 sm:px-10 border-b border-slate-200/70 dark:border-slate-800/70 bg-white/80 dark:bg-[#0E1219]/80 backdrop-blur-md flex items-center justify-between gap-4">
+    <div className="min-h-screen flex flex-col bg-[#F0F4F9] dark:bg-[#0E131D] text-[#1F1F1F] dark:text-[#E3E7EF]">
+      <header className="h-16 px-4 sm:px-10 bg-[#F0F4F9]/90 dark:bg-[#0E131D]/90 backdrop-blur-md flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <LunaMark className="w-8 h-8" />
-          <span className="font-display text-lg font-light tracking-tight whitespace-nowrap">
-            myG
-          </span>
+          <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+            <span className="font-display text-xl font-normal tracking-tight">myG</span>
+            <span className="font-display text-lg font-light text-[#444746] dark:text-[#9AA0A6]">
+              Setup
+            </span>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => void onSignOut()}
-          className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          className="m3-btn-outlined min-h-[38px] px-4 py-1.5 text-xs"
         >
-          <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} />
+          <LogOut className="w-3.5 h-3.5" strokeWidth={1.7} />
           <span>Sign out</span>
         </button>
       </header>
 
-      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-8 py-8 sm:py-12">
-        {/* Step Progress Strip */}
-        <nav aria-label="Setup steps" className="mb-8">
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 mb-3">
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-10">
+        {/* M3 Expressive Linear Progress + Step Jumpers */}
+        <nav aria-label="Setup steps" className="mb-7 space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs font-normal text-[#444746] dark:text-[#B4BAC6]">
             <span>
               Step {step + 1} of {STEPS.length} · {STEPS[step].label}
             </span>
-            <span className="tabular-nums">
-              {Math.round(((step + 1) / STEPS.length) * 100)}%
-            </span>
+            <span className="tabular-nums font-mono">{Math.round(progressPercent)}%</span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5">
+          <LinearMeter percent={progressPercent} label="Account setup progress" />
+          <div className="flex flex-wrap gap-1.5 pt-1">
             {STEPS.map((s, idx) => {
               const done = idx < step;
               const current = idx === step;
@@ -373,28 +378,31 @@ export function OnboardingExperience({
                       setStep(idx);
                     }
                   }}
-                  aria-label={`Step ${idx + 1}: ${s.label}`}
-                  className={`h-1.5 rounded-full transition-colors ${
-                    done || current
-                      ? 'bg-[#0066FF] dark:bg-[#2E8BFF]'
-                      : 'bg-slate-200 dark:bg-slate-800'
-                  } ${idx < step ? 'cursor-pointer' : 'cursor-default'}`}
-                />
+                  className={`px-3 py-1 rounded-full text-xs transition-all ${
+                    current
+                      ? 'bg-[#D3E3FD] text-[#001D4F] font-medium dark:bg-[#0044B8] dark:text-[#D3E3FD]'
+                      : done
+                        ? 'bg-white/70 dark:bg-[#1B2333] text-[#0052D4] dark:text-[#A8C7FA] cursor-pointer hover:bg-white'
+                        : 'text-[#747775] cursor-default'
+                  }`}
+                >
+                  {s.label}
+                </button>
               );
             })}
           </div>
         </nav>
 
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-10 space-y-8">
+        <div key={step} className="m3-spring-enter m3-card p-6 sm:p-10 space-y-8">
           {/* Step 1: Required Details */}
           {step === 0 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Welcome to myG
                 </h1>
-                <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Add your date of birth and phone number to complete your unified madebyG account profile and keep recovery ready.
+                <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
+                  Add your date of birth and phone number to complete your unified madebyG Account profile and keep recovery ready.
                 </p>
               </div>
 
@@ -455,11 +463,11 @@ export function OnboardingExperience({
           {step === 1 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
-                  Set a profile picture
+                <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
+                  Choose a profile picture
                 </h1>
-                <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Upload a photo from your device, choose a monogram preset, or continue with your initials. You can change it anytime.
+                <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
+                  Upload a photo from your device, pick a monogram preset, or continue with your initials.
                 </p>
               </div>
 
@@ -476,16 +484,17 @@ export function OnboardingExperience({
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Protect your account
                 </h1>
-                <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                   Turn on two-step verification and sign-in alerts across portalbyG, mailbyG, tunesbyG, and billing.
                 </p>
               </div>
 
-              <div className="divide-y divide-slate-200/70 dark:divide-slate-800/70 border-y border-slate-200/70 dark:border-slate-800/70">
+              <div className="m3-list-group bg-[#F0F4F9] dark:bg-[#0E131D] p-1 rounded-[26px]">
                 <SettingRow
+                  segmented
                   title="Two-step verification"
                   meta="Recommended"
                   description="Require an extra verification step whenever signing in from a new device."
@@ -498,6 +507,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="New sign-in alerts"
                   description="Receive an email notice whenever a new browser or device accesses myG."
                   control={
@@ -509,6 +519,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="Device passkey"
                   meta={passkeyAddedCount > 0 ? `${passkeyAddedCount} active` : 'Optional'}
                   description="Register Touch ID, Face ID, Windows Hello, or a hardware security key."
@@ -517,9 +528,9 @@ export function OnboardingExperience({
                       type="button"
                       disabled={!webAuthnReady || addingPasskey}
                       onClick={() => void handleQuickPasskey()}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="m3-btn-tonal min-h-[40px] px-4 py-1.5 text-xs"
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#2E8BFF]" />
+                      <KeyRound className="w-3.5 h-3.5" />
                       {addingPasskey
                         ? 'Waiting for device...'
                         : passkeyAddedCount > 0
@@ -537,29 +548,24 @@ export function OnboardingExperience({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                  <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                     Choose your services
                   </h1>
-                  <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Select which madebyG services are activated right out of the box ({activeServiceCount} of {SERVICE_CATALOG.length} active). You can activate paused ones anytime later under Connected services.
+                  <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
+                    Select which madebyG apps start active ({activeServiceCount} of {SERVICE_CATALOG.length} active). You can change these anytime under Connected apps.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     const allOn = activeServiceCount === SERVICE_CATALOG.length;
-                    const next: Record<ServiceKey, boolean> = {
-                      portal: true,
-                      home: !allOn,
-                      search: !allOn,
-                      music: !allOn,
-                      mail: !allOn,
-                      drive: !allOn,
-                      studio: !allOn,
-                    };
+                    const next: Partial<Record<ServiceKey, boolean>> = {};
+                    for (const item of SERVICE_CATALOG) {
+                      next[item.key] = item.key === 'portal' ? true : !allOn;
+                    }
                     setEnabledServices(next);
                   }}
-                  className="text-xs font-medium text-[#0066FF] dark:text-[#2E8BFF] hover:underline cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                  className="m3-btn-tonal min-h-[36px] px-4 py-1.5 text-xs shrink-0 self-start sm:self-auto"
                 >
                   {activeServiceCount === SERVICE_CATALOG.length
                     ? 'Keep portalbyG only'
@@ -567,32 +573,34 @@ export function OnboardingExperience({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {SERVICE_CATALOG.map((svc) => {
                   const Icon = SERVICE_ICONS[svc.key];
-                  const active = enabledServices[svc.key];
+                  const active = Boolean(enabledServices[svc.key]);
                   return (
                     <div
                       key={svc.key}
-                      className={`p-4 rounded-xl border transition-colors flex items-start justify-between gap-3 ${
+                      className={`p-4 rounded-[24px] transition-colors flex items-start justify-between gap-3 ${
                         active
-                          ? 'border-[#0066FF]/50 dark:border-[#2E8BFF]/50 bg-blue-50/40 dark:bg-blue-950/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-transparent'
+                          ? 'bg-[#D3E3FD]/55 dark:bg-[#00368F]/45 ring-1 ring-[#0066FF]/40 dark:ring-[#7CACF8]/40'
+                          : 'bg-[#EDF2FA] dark:bg-[#131A26]'
                       }`}
                     >
                       <div className="flex items-start gap-3 min-w-0">
-                        <Icon
-                          className={`w-4 h-4 mt-1 shrink-0 ${
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                             active
-                              ? 'text-[#0066FF] dark:text-[#2E8BFF]'
-                              : 'text-slate-400'
+                              ? 'bg-[#D3E3FD] dark:bg-[#0044B8] text-[#0052D4] dark:text-[#D3E3FD]'
+                              : 'bg-white dark:bg-[#1B2333] text-[#5F6368] dark:text-[#9AA0A6]'
                           }`}
-                        />
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          <p className="text-sm font-normal text-[#1F1F1F] dark:text-[#E3E7EF]">
                             {svc.name}
                           </p>
-                          <p className="mt-0.5 text-xs font-light text-slate-500 dark:text-slate-400 leading-relaxed">
+                          <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                             {svc.description}
                           </p>
                         </div>
@@ -615,16 +623,17 @@ export function OnboardingExperience({
           {step === 4 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Analytics &amp; privacy
                 </h1>
-                <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                   Decide how diagnostic analytics and cross-service syncing work for your myG account.
                 </p>
               </div>
 
-              <div className="divide-y divide-slate-200/70 dark:divide-slate-800/70 border-y border-slate-200/70 dark:border-slate-800/70">
+              <div className="m3-list-group bg-[#F0F4F9] dark:bg-[#0E131D] p-1 rounded-[26px]">
                 <SettingRow
+                  segmented
                   title="Diagnostic & usage analytics"
                   description="Share anonymous performance diagnostics to improve madebyG apps and reliability."
                   control={
@@ -636,6 +645,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="searchbyG history sync"
                   description="Keep recent searches synced across devices signed into your account."
                   control={
@@ -647,6 +657,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="tunesbyG taste profile"
                   description="Use listening activity to tailor playlists and release shelves."
                   control={
@@ -658,6 +669,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="Cross-service recommendations"
                   description="Allow portalbyG and homebyG to show personalized suggestions from active apps."
                   control={
@@ -669,6 +681,7 @@ export function OnboardingExperience({
                   }
                 />
                 <SettingRow
+                  segmented
                   title="Product update emails"
                   description="Receive release notes for portalbyG, searchbyG, tunesbyG, and other active apps."
                   control={
@@ -688,24 +701,21 @@ export function OnboardingExperience({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                  <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                     Choose your plan
                   </h1>
-                  <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                     Start with myG Core or choose plusbyG, myG Studio, or myG Family.
                   </p>
                 </div>
-                <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0 self-start sm:self-auto">
+                <div className="m3-segmented shrink-0 self-start sm:self-auto">
                   {(['monthly', 'annual'] as BillingCycle[]).map((cycleOpt) => (
                     <button
                       key={cycleOpt}
                       type="button"
                       onClick={() => setSelectedCycle(cycleOpt)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                        selectedCycle === cycleOpt
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
+                      data-active={selectedCycle === cycleOpt ? 'true' : 'false'}
+                      className="m3-segmented-item"
                     >
                       {cycleOpt === 'monthly' ? 'Monthly' : 'Annual (Save 20%)'}
                     </button>
@@ -714,13 +724,13 @@ export function OnboardingExperience({
               </div>
 
               {!canChoosePaid && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0E14] p-4 space-y-3">
-                  <p className="text-xs font-light text-slate-600 dark:text-slate-400 leading-relaxed">
+                <div className="m3-tonal-panel p-5 space-y-3">
+                  <p className="text-xs font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                     Paid tiers unlock once Plus switching is enabled by your admin or when you activate a 16-digit myG Access Card.
                   </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
-                      <CreditCard className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <CreditCard className="w-4 h-4 text-[#0066FF] dark:text-[#7CACF8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         inputMode="numeric"
@@ -728,7 +738,7 @@ export function OnboardingExperience({
                         onChange={(e) => setRedeemCardInput(formatAccessCard(e.target.value))}
                         placeholder="4000 0000 0000 0000"
                         aria-label="myG Access Card number"
-                        className="w-full min-h-[38px] pl-9 pr-3 py-1.5 font-mono text-xs tabular-nums rounded-lg bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[44px] pl-10 pr-4 py-2 font-mono text-xs tabular-nums rounded-2xl bg-white dark:bg-[#161D2B] text-[#1F1F1F] dark:text-[#E3E7EF] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                       />
                     </div>
                     <button
@@ -737,7 +747,7 @@ export function OnboardingExperience({
                         redeemingCard || redeemCardInput.replace(/\D/g, '').length !== 16
                       }
                       onClick={() => void handleRedeemCard()}
-                      className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-medium bg-[#0066FF] hover:bg-[#0052CC] text-white cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="m3-btn-filled min-h-[44px] px-5 py-2 text-xs"
                     >
                       {redeemingCard ? 'Activating...' : 'Activate card'}
                     </button>
@@ -760,34 +770,34 @@ export function OnboardingExperience({
                       type="button"
                       disabled={isLocked}
                       onClick={() => setSelectedPlan(plan.id)}
-                      className={`text-left p-5 rounded-xl border transition-colors flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                      className={`text-left p-5 rounded-[24px] transition-all duration-150 flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                         isSelected
-                          ? 'border-[#0066FF] dark:border-[#2E8BFF] bg-blue-50/40 dark:bg-blue-950/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                          ? 'bg-[#D3E3FD]/60 dark:bg-[#00368F]/50 ring-2 ring-[#0066FF] dark:ring-[#7CACF8]'
+                          : 'bg-[#EDF2FA] dark:bg-[#131A26] hover:bg-[#E5ECF7] dark:hover:bg-[#182131]'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <h2 className="text-base font-medium text-slate-900 dark:text-slate-100">
+                          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                             {plan.name}
                           </h2>
                           {isSelected && (
-                            <Check className="w-4 h-4 text-[#0066FF] dark:text-[#2E8BFF] shrink-0" />
+                            <Check className="w-4 h-4 text-[#0066FF] dark:text-[#7CACF8] shrink-0" />
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs font-light text-slate-500 dark:text-slate-400">
+                        <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                           {plan.audience}
                         </p>
-                        <p className="mt-3 font-mono text-xl font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                        <p className="mt-3 font-mono text-xl font-medium text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums">
                           {price === 0 ? 'Free' : `${formatCurrency(price)}/mo`}
                         </p>
-                        <ul className="mt-3 space-y-1.5 text-xs font-light text-slate-600 dark:text-slate-400">
+                        <ul className="mt-3 space-y-1.5 text-xs font-light text-[#444746] dark:text-[#B4BAC6]">
                           {plan.highlights.map((h) => (
                             <li key={h}>{h}</li>
                           ))}
                         </ul>
                       </div>
-                      <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
                         {isSelected
                           ? 'Selected'
                           : isLocked
@@ -800,35 +810,29 @@ export function OnboardingExperience({
               </div>
 
               {selectedPlan === 'plus' && canChoosePaid && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="m3-tonal-panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                    <p className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                       plusbyG storage tier
                     </p>
-                    <p className="text-xs font-light text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-light text-[#444746] dark:text-[#B4BAC6]">
                       Keep 200 GB included or upgrade to 1 TB while staying on plusbyG.
                     </p>
                   </div>
-                  <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0">
+                  <div className="m3-segmented shrink-0">
                     <button
                       type="button"
                       onClick={() => setSelectedStorageTier('200gb')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-                        selectedStorageTier === '200gb'
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
+                      data-active={selectedStorageTier === '200gb' ? 'true' : 'false'}
+                      className="m3-segmented-item"
                     >
                       200 GB (Included)
                     </button>
                     <button
                       type="button"
                       onClick={() => setSelectedStorageTier('1tb')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer tabular-nums ${
-                        selectedStorageTier === '1tb'
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
+                      data-active={selectedStorageTier === '1tb' ? 'true' : 'false'}
+                      className="m3-segmented-item tabular-nums"
                     >
                       1 TB (+
                       {formatCurrency(
@@ -848,17 +852,17 @@ export function OnboardingExperience({
           {step === 6 && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-slate-900 dark:text-slate-100">
+                <h1 className="text-[28px] sm:text-[34px] font-light tracking-[-0.025em] leading-[1.15] text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Set up fambyG
                 </h1>
-                <p className="mt-2 text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Share homebyG scenes, storage, and subscriptions with up to 4 household members while keeping each login private. Invite members now or finish setup and add them later under fambyG.
+                <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
+                  Share homebyG scenes, storage, and subscriptions with up to 4 household members while keeping each login private. Invite members now or finish setup and add them later.
                 </p>
               </div>
 
               <form
                 onSubmit={handleAddFamilyInvite}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0E14] grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+                className="m3-tonal-panel p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
               >
                 <div className="sm:col-span-4">
                   <InputField
@@ -896,7 +900,7 @@ export function OnboardingExperience({
                 <div className="sm:col-span-2">
                   <button
                     type="submit"
-                    className="w-full min-h-[42px] px-3 py-2 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="m3-btn-tonal w-full min-h-[48px] px-3 py-2 text-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add
@@ -905,24 +909,24 @@ export function OnboardingExperience({
               </form>
 
               {familyInvites.length === 0 ? (
-                <div className="py-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                  <Users className="w-5 h-5 mx-auto text-slate-400" />
-                  <p className="mt-2 text-xs font-light text-slate-500 dark:text-slate-400">
+                <div className="py-8 text-center bg-[#EDF2FA] dark:bg-[#131A26] rounded-[24px]">
+                  <Users className="w-5 h-5 mx-auto text-[#5F6368]" />
+                  <p className="mt-2 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                     No fambyG members queued yet. You can add household members anytime in fambyG.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 border border-slate-200 dark:border-slate-800 rounded-xl">
+                <div className="m3-list-group bg-[#F0F4F9] dark:bg-[#0E131D] p-1 rounded-[26px]">
                   {familyInvites.map((invite, idx) => (
                     <div
                       key={`${invite.email}_${idx}`}
-                      className="px-4 py-3 flex items-center justify-between gap-4"
+                      className="m3-list-item px-5 py-3.5 flex items-center justify-between gap-4"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-sm font-normal text-[#1F1F1F] dark:text-[#E3E7EF] truncate">
                           {invite.name}
                         </p>
-                        <p className="text-xs font-light text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] truncate">
                           {invite.email} · <span className="capitalize">{invite.role}</span>
                         </p>
                       </div>
@@ -932,7 +936,7 @@ export function OnboardingExperience({
                           setFamilyInvites((prev) => prev.filter((_, i) => i !== idx))
                         }
                         aria-label={`Remove ${invite.name}`}
-                        className="text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                        className="p-2 rounded-full text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/35 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -946,26 +950,26 @@ export function OnboardingExperience({
           {stepError && (
             <div
               role="alert"
-              className="px-4 py-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200"
+              className="px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-800 dark:text-rose-200"
             >
               {stepError}
             </div>
           )}
 
           {/* Footer Navigation */}
-          <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-4">
+          <div className="pt-5 border-t border-[#E6EAF0] dark:border-white/[0.08] flex items-center justify-between gap-4">
             {step > 0 ? (
               <button
                 type="button"
                 disabled={submitting}
                 onClick={handleBack}
-                className="min-h-[42px] px-4 py-2 rounded-lg text-sm font-normal border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="m3-btn-outlined min-h-[44px] px-5 py-2"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
               </button>
             ) : (
-              <span className="text-xs font-light text-slate-400 dark:text-slate-500">
+              <span className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                 Required to personalize your account
               </span>
             )}
@@ -974,7 +978,7 @@ export function OnboardingExperience({
               <button
                 type="button"
                 onClick={handleNext}
-                className="min-h-[42px] px-5 py-2 rounded-lg text-sm font-medium bg-[#0066FF] hover:bg-[#0052CC] dark:bg-[#0066FF] dark:hover:bg-[#2E8BFF] text-white inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="m3-btn-filled min-h-[44px] px-6 py-2 text-sm"
               >
                 <span>Continue</span>
                 <ArrowRight className="w-4 h-4" />
@@ -984,7 +988,7 @@ export function OnboardingExperience({
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleFinish()}
-                className="min-h-[42px] px-5 py-2 rounded-lg text-sm font-medium bg-[#0066FF] hover:bg-[#0052CC] dark:bg-[#0066FF] dark:hover:bg-[#2E8BFF] text-white inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="m3-btn-filled min-h-[44px] px-6 py-2 text-sm"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{submitting ? 'Saving setup...' : 'Finish & open myG'}</span>

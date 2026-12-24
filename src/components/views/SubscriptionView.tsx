@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { CreditCard, Download, Plus, Printer, Trash2, X } from 'lucide-react';
+import { CreditCard, Download, HardDrive, Plus, Printer, Trash2, X } from 'lucide-react';
 import {
   AccountBundle,
   BillingCycle,
@@ -32,7 +32,13 @@ import {
   updatePlusStorageTier,
   updateSubscriptionPlan,
 } from '../../lib/lulabService';
-import { InputField, SectionHeader, SelectField } from '../ui/Primitives';
+import {
+  InputField,
+  LinearMeter,
+  ScallopedHalo,
+  SectionHeader,
+  SelectField,
+} from '../ui/Primitives';
 
 interface SubscriptionViewProps {
   uid: string;
@@ -93,6 +99,10 @@ export function SubscriptionView({
   const isOnPlus =
     account.subscriptionPlan === 'plus' ||
     (account.plusGrantedByAdmin && account.subscriptionPlan === 'free');
+  const effectivePlanId: SubscriptionPlanId =
+    account.plusGrantedByAdmin && account.subscriptionPlan === 'free'
+      ? 'plus'
+      : account.subscriptionPlan;
   const currentStorageTier: PlusStorageTier =
     account.plusStorageTier === '1tb' ? '1tb' : '200gb';
   const addonMonthlyCents =
@@ -100,8 +110,18 @@ export function SubscriptionView({
       ? PLUS_1TB_ADDON_ANNUAL_MONTHLY_CENTS
       : PLUS_1TB_ADDON_MONTHLY_CENTS;
 
+  const activeStorageLabel = getEffectiveStorageLabel(account, currentPlan);
+  const storagePercent =
+    activeStorageLabel === '2 TB' || activeStorageLabel === '2 TB shared'
+      ? 92
+      : activeStorageLabel === '1 TB'
+        ? 68
+        : activeStorageLabel === '200 GB'
+          ? 38
+          : 16;
+
   const handleSelectPlan = async (planId: SubscriptionPlanId) => {
-    if (planId === account.subscriptionPlan && cycle === account.billingCycle) return;
+    if (planId === effectivePlanId && cycle === account.billingCycle) return;
     if (planId !== 'free' && !canUpgrade) {
       onToast('Switching to plusbyG requires permission from your myG administrator.', 'error');
       return;
@@ -236,20 +256,17 @@ export function SubscriptionView({
   return (
     <div className="space-y-8">
       <SectionHeader
-        title="Subscription & billing"
-        description="One myG membership covers your storage, audio quality, and account sharing across all madebyG services."
+        title="Payments & subscriptions"
+        description="One myG membership covers your storage, lossless audio, and account sharing across all madebyG services."
         action={
-          <div className="inline-flex items-center p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
+          <div className="m3-segmented">
             {(['monthly', 'annual'] as BillingCycle[]).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setCycle(option)}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  cycle === option
-                    ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+                className="m3-segmented-item"
+                data-active={cycle === option ? 'true' : 'false'}
               >
                 {option === 'monthly' ? 'Monthly' : 'Annual (Save 20%)'}
               </button>
@@ -258,72 +275,81 @@ export function SubscriptionView({
         }
       />
 
-      {/* Active Plan Banner */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Current membership
-          </p>
-          <h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
-            {account.plusGrantedByAdmin ? 'plusbyG (All Services Unlocked)' : currentPlan.name}
-          </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 tabular-nums">
-            {getEffectiveStorageLabel(account, currentPlan)} · {isOnPlus ? 'Lossless (24-bit)' : currentPlan.musicQuality} · {isOnPlus ? '2 accounts' : currentPlan.familySeats}
-          </p>
+      {/* Active Plan Banner with Scalloped Storage Emblem & Linear Meter */}
+      <section className="rounded-[28px] bg-[#D3E3FD]/55 dark:bg-[#00368F]/45 p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+              <ScallopedHalo className="w-12 h-12 text-white/90 dark:text-[#0044B8] absolute" />
+              <HardDrive className="w-5 h-5 text-[#0052D4] dark:text-[#D3E3FD] relative z-10" strokeWidth={1.8} />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
+                Current membership
+              </p>
+              <h2 className="mt-0.5 text-xl font-normal tracking-tight text-[#1F1F1F] dark:text-[#E3E7EF]">
+                {account.plusGrantedByAdmin ? 'plusbyG (All Services Unlocked)' : currentPlan.name}
+              </h2>
+              <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#D3E3FD]/85 tabular-nums">
+                {activeStorageLabel} · {isOnPlus ? 'Lossless (24-bit)' : currentPlan.musicQuality} · {isOnPlus ? '2 accounts' : currentPlan.familySeats}
+              </p>
+            </div>
+          </div>
+          <div className="sm:text-right">
+            <p className="font-mono text-2xl font-medium text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums">
+              {formatCurrency(
+                getEffectiveMonthlyCents(
+                  currentPlan,
+                  account.billingCycle,
+                  currentStorageTier,
+                ),
+              )}
+              <span className="text-sm font-sans font-light text-[#444746] dark:text-[#B4BAC6]">/mo</span>
+            </p>
+            <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#B4BAC6] capitalize">
+              Billed {account.billingCycle}
+            </p>
+          </div>
         </div>
-        <div className="sm:text-right">
-          <p className="font-mono text-2xl font-medium text-slate-900 dark:text-slate-100 tabular-nums">
-            {formatCurrency(
-              getEffectiveMonthlyCents(
-                currentPlan,
-                account.billingCycle,
-                currentStorageTier,
-              ),
-            )}
-            <span className="text-sm font-sans text-slate-500 dark:text-slate-400">/mo</span>
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 capitalize">
-            Billed {account.billingCycle}
-          </p>
-        </div>
+        <LinearMeter percent={storagePercent} label="Storage plan capacity" />
       </section>
 
       {isOnPlus && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <section className="m3-card p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               plusbyG storage capacity
             </h2>
-            <p className="mt-1 text-xs font-light text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="mt-1 text-xs font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
               plusbyG includes 200 GB for up to 2 accounts with lossless tunesbyG. Upgrade to 1 TB anytime while staying on plusbyG.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 gap-3 shrink-0">
             <button
               type="button"
               disabled={updatingStorage}
               onClick={() => void handleSelectPlusStorage('200gb')}
-              className={`min-h-[44px] px-4 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[50px] px-4 py-2.5 rounded-[20px] text-left transition-all cursor-pointer disabled:opacity-60 ${
                 currentStorageTier === '200gb'
-                  ? 'border-[#0066FF] dark:border-[#2E8BFF] bg-blue-50/50 dark:bg-blue-950/30 text-slate-900 dark:text-slate-100'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                  ? 'bg-[#D3E3FD]/70 dark:bg-[#0044B8]/60 ring-2 ring-[#0066FF] dark:ring-[#7CACF8] text-[#1F1F1F] dark:text-[#E3E7EF]'
+                  : 'bg-[#EDF2FA] dark:bg-[#131A26] text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E5ECF7] dark:hover:bg-[#182131]'
               }`}
             >
               <p className="text-xs font-medium tabular-nums">200 GB</p>
-              <p className="text-[11px] font-light text-slate-500 dark:text-slate-400">Included</p>
+              <p className="text-[11px] font-light text-[#5F6368] dark:text-[#9AA0A6]">Included</p>
             </button>
             <button
               type="button"
               disabled={updatingStorage}
               onClick={() => void handleSelectPlusStorage('1tb')}
-              className={`min-h-[44px] px-4 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[50px] px-4 py-2.5 rounded-[20px] text-left transition-all cursor-pointer disabled:opacity-60 ${
                 currentStorageTier === '1tb'
-                  ? 'border-[#0066FF] dark:border-[#2E8BFF] bg-blue-50/50 dark:bg-blue-950/30 text-slate-900 dark:text-slate-100'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                  ? 'bg-[#D3E3FD]/70 dark:bg-[#0044B8]/60 ring-2 ring-[#0066FF] dark:ring-[#7CACF8] text-[#1F1F1F] dark:text-[#E3E7EF]'
+                  : 'bg-[#EDF2FA] dark:bg-[#131A26] text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E5ECF7] dark:hover:bg-[#182131]'
               }`}
             >
               <p className="text-xs font-medium tabular-nums">1 TB</p>
-              <p className="text-[11px] font-light text-slate-500 dark:text-slate-400 tabular-nums">
+              <p className="text-[11px] font-light text-[#5F6368] dark:text-[#9AA0A6] tabular-nums">
                 +{formatCurrency(addonMonthlyCents)}/mo
               </p>
             </button>
@@ -332,21 +358,21 @@ export function SubscriptionView({
       )}
 
       {!canUpgrade && (
-        <section className="bg-white dark:bg-[#111827] border border-amber-200 dark:border-amber-900/60 rounded-xl px-6 py-4 text-sm text-amber-800 dark:text-amber-200 leading-relaxed">
-          Switching to <strong>plusbyG</strong>, Studio, or Family is currently locked by the administrator. Ask your admin to enable Plus switching for your account, or redeem a Plus access card.
+        <section className="rounded-[24px] bg-amber-50/90 dark:bg-amber-950/30 px-6 py-4 text-sm font-light text-amber-900 dark:text-amber-200 leading-relaxed">
+          Switching to <strong className="font-medium">plusbyG</strong>, Studio, or Family is currently locked by the administrator. Ask your admin to enable Plus switching for your account, or redeem a Plus access card.
         </section>
       )}
 
       {/* Legacy GNet Migration Prompt */}
-      <section className="bg-white dark:bg-[#10141C] border border-slate-200/80 dark:border-slate-800/80 rounded-xl p-6 space-y-5">
+      <section className="m3-card p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-[15px] font-normal text-slate-900 dark:text-slate-100">
+            <h2 className="text-[16px] font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               {pendingLegacyRecords.length > 0 || legacyLinkedServices.length > 0
                 ? 'Update your legacy GNet plan'
                 : 'Coming from GNet?'}
             </h2>
-            <p className="text-sm font-light text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+            <p className="text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed max-w-2xl">
               {pendingLegacyRecords.length > 0 || legacyLinkedServices.length > 0
                 ? 'Legacy plans—including GPass GPremium, GNet GPremium, GNet GLabs, and older GNet services—are moving to myG. Review your legacy plan below to update.'
                 : 'Report an older GPass GPremium, GNet GPremium, GNet GLabs, or GNet account so we can move it to myG.'}
@@ -355,34 +381,34 @@ export function SubscriptionView({
           <button
             type="button"
             onClick={() => setShowLegacyForm((prev) => !prev)}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="m3-btn-outlined shrink-0"
           >
             {showLegacyForm ? 'Close form' : 'Report legacy plan'}
           </button>
         </div>
 
         {pendingLegacyRecords.length > 0 && (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+          <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07] border-t border-[#E6EAF0] dark:border-white/[0.07]">
             {pendingLegacyRecords.map((item) => (
               <div
                 key={item.id}
                 className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                     {getLegacyPlanLabel(item.legacyPlan)}
                     {getGPassTierLabel(item.gpassTier) && (
-                      <span className="ml-2 text-xs font-medium text-blue-700 dark:text-blue-400">
+                      <span className="ml-2 text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
                         · {getGPassTierLabel(item.gpassTier)}
                       </span>
                     )}
                     {item.gnetHandle && (
-                      <span className="ml-2 font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                      <span className="ml-2 font-mono text-xs font-normal text-[#5F6368] dark:text-[#9AA0A6]">
                         @{item.gnetHandle}
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                     {item.services.length > 0 ? item.services.join(', ') : 'Legacy GNet services'}
                     {item.legacyPlan === 'gnet-gpremium' && ' · Recommended: plusbyG'}
                     {item.legacyPlan === 'gpass-gpremium' && ' · Recommended: plusbyG + GPass discount'}
@@ -408,7 +434,7 @@ export function SubscriptionView({
                       setMigratingId(null);
                     }
                   }}
-                  className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="m3-btn-filled shrink-0"
                 >
                   {migratingId === item.id ? 'Updating...' : 'Mark as updated'}
                 </button>
@@ -418,9 +444,9 @@ export function SubscriptionView({
         )}
 
         {legacyLinkedServices.length > 0 && (
-          <div className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-lg px-4 py-3">
+          <div className="text-xs font-light text-amber-900 dark:text-amber-200 bg-amber-50/85 dark:bg-amber-950/30 rounded-2xl px-4 py-3">
             You also have {legacyLinkedServices.length} linked{' '}
-            {legacyLinkedServices.length === 1 ? 'service' : 'services'} marked as a legacy free plan. Update billing coverage under <strong>Connected services</strong>.
+            {legacyLinkedServices.length === 1 ? 'service' : 'services'} marked as a legacy free plan. Update billing coverage under <strong className="font-medium">Connected apps</strong>.
           </div>
         )}
 
@@ -453,7 +479,7 @@ export function SubscriptionView({
                 setSubmittingLegacy(false);
               }
             }}
-            className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4"
+            className="pt-5 border-t border-[#E6EAF0] dark:border-white/[0.08] space-y-4"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <SelectField
@@ -491,7 +517,7 @@ export function SubscriptionView({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <p className="text-xs font-medium text-[#444746] dark:text-[#B4BAC6]">
                 Which legacy GNet services did you use?
               </p>
               <div className="flex flex-wrap gap-2">
@@ -506,10 +532,10 @@ export function SubscriptionView({
                           prev.includes(svc) ? prev.filter((item) => item !== svc) : [...prev, svc],
                         )
                       }
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                         active
-                          ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
-                          : 'bg-white dark:bg-[#0F172A] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                          ? 'bg-[#D3E3FD] text-[#001D4F] dark:bg-[#0044B8] dark:text-[#D3E3FD]'
+                          : 'bg-[#EDF2FA] dark:bg-[#131A26] text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E1E8F5]'
                       }`}
                     >
                       {svc}
@@ -528,18 +554,18 @@ export function SubscriptionView({
               onChange={(e) => setLegacyNotes(e.target.value)}
             />
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowLegacyForm(false)}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="m3-btn-outlined"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submittingLegacy}
-                className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-medium bg-blue-700 text-white hover:bg-blue-800 cursor-pointer disabled:opacity-50"
+                className="m3-btn-filled"
               >
                 {submittingLegacy ? 'Submitting...' : 'Submit for migration'}
               </button>
@@ -552,33 +578,33 @@ export function SubscriptionView({
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
         {SUBSCRIPTION_PLANS.map((plan) => {
           const isCurrent =
-            plan.id === account.subscriptionPlan && cycle === account.billingCycle;
+            plan.id === effectivePlanId && cycle === account.billingCycle;
           const isLocked = plan.id !== 'free' && !canUpgrade && !isCurrent;
           const displayPrice =
             cycle === 'annual' ? plan.annualMonthlyCents : plan.monthlyPriceCents;
           return (
             <div
               key={plan.id}
-              className={`flex flex-col justify-between p-6 rounded-xl border bg-white dark:bg-[#111827] ${
+              className={`flex flex-col justify-between p-6 rounded-[28px] transition-colors ${
                 isCurrent
-                  ? 'border-blue-700 dark:border-blue-500'
-                  : 'border-slate-200 dark:border-slate-800'
+                  ? 'bg-[#D3E3FD]/55 dark:bg-[#00368F]/45 ring-2 ring-[#0066FF] dark:ring-[#7CACF8]'
+                  : 'm3-card-compact'
               }`}
             >
               <div>
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                   {plan.name}
                 </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                   {plan.audience}
                 </p>
-                <p className="mt-5 font-mono text-2xl font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                <p className="mt-5 font-mono text-2xl font-medium text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums">
                   {displayPrice === 0 ? 'Free' : formatCurrency(displayPrice)}
                   {displayPrice > 0 && (
-                    <span className="font-sans text-xs text-slate-500 dark:text-slate-400">/mo</span>
+                    <span className="font-sans font-light text-xs text-[#5F6368] dark:text-[#9AA0A6]">/mo</span>
                   )}
                 </p>
-                <ul className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <ul className="mt-5 pt-5 border-t border-[#E6EAF0] dark:border-white/[0.08] space-y-2.5 text-xs font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
                   {plan.highlights.map((h) => (
                     <li key={h}>{h}</li>
                   ))}
@@ -589,10 +615,8 @@ export function SubscriptionView({
                 type="button"
                 disabled={isCurrent || isLocked || changingPlan !== null}
                 onClick={() => handleSelectPlan(plan.id)}
-                className={`mt-6 w-full min-h-[40px] px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:cursor-not-allowed ${
-                  isCurrent || isLocked
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                    : 'bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500'
+                className={`mt-6 w-full ${
+                  isCurrent || isLocked ? 'm3-btn-tonal opacity-75' : 'm3-btn-filled'
                 }`}
               >
                 {changingPlan === plan.id
@@ -609,16 +633,16 @@ export function SubscriptionView({
       </section>
 
       {/* Plan Comparison Matrix */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <section className="m3-card overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
+          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
             Compare limits across plans
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-[#E6EAF0] dark:border-white/[0.08] text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6]">
                 <th className="px-6 py-3">Feature</th>
                 {SUBSCRIPTION_PLANS.map((p) => (
                   <th key={p.id} className="px-4 py-3 whitespace-nowrap">
@@ -627,31 +651,31 @@ export function SubscriptionView({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+            <tbody className="divide-y divide-[#EEF2F7] dark:divide-white/[0.06] text-xs font-light text-[#444746] dark:text-[#B4BAC6] tabular-nums">
               <tr>
-                <td className="px-6 py-3 font-medium text-slate-900 dark:text-slate-100">Music audio</td>
+                <td className="px-6 py-3.5 font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">Music audio</td>
                 {SUBSCRIPTION_PLANS.map((p) => (
-                  <td key={p.id} className="px-4 py-3 whitespace-nowrap">{p.musicQuality}</td>
+                  <td key={p.id} className="px-4 py-3.5 whitespace-nowrap">{p.musicQuality}</td>
                 ))}
               </tr>
               <tr>
-                <td className="px-6 py-3 font-medium text-slate-900 dark:text-slate-100">Storage</td>
+                <td className="px-6 py-3.5 font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">Storage</td>
                 {SUBSCRIPTION_PLANS.map((p) => (
-                  <td key={p.id} className="px-4 py-3 whitespace-nowrap">
+                  <td key={p.id} className="px-4 py-3.5 whitespace-nowrap">
                     {p.id === 'plus' ? '200 GB (1 TB option)' : p.storageLabel}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="px-6 py-3 font-medium text-slate-900 dark:text-slate-100">Family seats</td>
+                <td className="px-6 py-3.5 font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">Family seats</td>
                 {SUBSCRIPTION_PLANS.map((p) => (
-                  <td key={p.id} className="px-4 py-3 whitespace-nowrap">{p.familySeats}</td>
+                  <td key={p.id} className="px-4 py-3.5 whitespace-nowrap">{p.familySeats}</td>
                 ))}
               </tr>
               <tr>
-                <td className="px-6 py-3 font-medium text-slate-900 dark:text-slate-100">Studio access</td>
+                <td className="px-6 py-3.5 font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">Studio access</td>
                 {SUBSCRIPTION_PLANS.map((p) => (
-                  <td key={p.id} className="px-4 py-3 whitespace-nowrap">{p.studioAccess}</td>
+                  <td key={p.id} className="px-4 py-3.5 whitespace-nowrap">{p.studioAccess}</td>
                 ))}
               </tr>
             </tbody>
@@ -661,20 +685,20 @@ export function SubscriptionView({
 
       {/* Payment Methods & Billing Address */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6">
-          <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <section className="lg:col-span-7 m3-card p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                 Payment methods
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                 Stores only card brand, last 4 digits, and expiration for display.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowCardForm((prev) => !prev)}
-              className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="m3-btn-tonal shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Add card
@@ -684,7 +708,7 @@ export function SubscriptionView({
           {showCardForm && (
             <form
               onSubmit={handleAddCard}
-              className="py-5 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4"
+              className="py-5 border-b border-[#E6EAF0] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-4"
             >
               <SelectField
                 id="cardBrand"
@@ -739,18 +763,18 @@ export function SubscriptionView({
                   className="tabular-nums"
                 />
               </div>
-              <div className="sm:col-span-2 flex justify-end gap-2">
+              <div className="sm:col-span-2 flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowCardForm(false)}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
+                  className="m3-btn-outlined"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCard}
-                  className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white cursor-pointer disabled:opacity-50"
+                  className="m3-btn-filled"
                 >
                   {savingCard ? 'Saving...' : 'Save card'}
                 </button>
@@ -760,34 +784,36 @@ export function SubscriptionView({
 
           {paymentMethods.length === 0 ? (
             <div className="py-8 text-center">
-              <CreditCard className="w-6 h-6 mx-auto text-slate-400" />
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <div className="w-11 h-11 rounded-full mx-auto bg-[#EDF2FA] dark:bg-[#232C3F] text-[#0052D4] dark:text-[#A8C7FA] flex items-center justify-center">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <p className="mt-3 text-sm font-light text-[#5F6368] dark:text-[#9AA0A6]">
                 No payment methods saved yet.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+            <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07]">
               {paymentMethods.map((m) => (
                 <div key={m.id} className="py-4 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                    <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums">
                       {m.brand} ending in <span className="font-mono">{m.last4}</span>
                       {m.isDefault && (
-                        <span className="ml-2 text-xs font-normal text-blue-700 dark:text-blue-400">
+                        <span className="ml-2 text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
                           Default
                         </span>
                       )}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] tabular-nums">
                       {m.holderName} · Expires {String(m.expMonth).padStart(2, '0')}/{m.expYear}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     {!m.isDefault && (
                       <button
                         type="button"
                         onClick={() => handleSetDefaultCard(m.id)}
-                        className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap"
+                        className="m3-btn-tonal min-h-[34px] px-3 py-1"
                       >
                         Set default
                       </button>
@@ -796,7 +822,7 @@ export function SubscriptionView({
                       type="button"
                       onClick={() => handleRemoveCard(m.id)}
                       aria-label={`Remove ${m.brand} ending in ${m.last4}`}
-                      className="text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -809,13 +835,13 @@ export function SubscriptionView({
 
         <form
           onSubmit={handleSaveAddress}
-          className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          className="lg:col-span-5 m3-card p-6 sm:p-7 space-y-4"
         >
-          <div className="pb-4 border-b border-slate-200 dark:border-slate-800">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          <div className="pb-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               Billing details
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
               Appears on future myG invoices.
             </p>
           </div>
@@ -837,7 +863,7 @@ export function SubscriptionView({
           <button
             type="submit"
             disabled={savingAddress}
-            className="w-full min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer disabled:opacity-50"
+            className="m3-btn-filled w-full"
           >
             {savingAddress ? 'Saving...' : 'Save billing details'}
           </button>
@@ -845,22 +871,22 @@ export function SubscriptionView({
       </div>
 
       {/* Billing History */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <section className="m3-card overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
+          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
             Billing history
           </h2>
         </div>
 
         {invoices.length === 0 ? (
-          <p className="px-6 py-8 text-sm text-slate-500 dark:text-slate-400">
+          <p className="px-6 py-8 text-sm font-light text-[#5F6368] dark:text-[#9AA0A6]">
             No invoices recorded yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6EAF0] dark:border-white/[0.08] text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6]">
                   <th className="px-6 py-3">Invoice</th>
                   <th className="px-4 py-3">Plan</th>
                   <th className="px-4 py-3">Issued</th>
@@ -869,42 +895,42 @@ export function SubscriptionView({
                   <th className="px-6 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm tabular-nums">
+              <tbody className="divide-y divide-[#EEF2F7] dark:divide-white/[0.06] text-sm font-light tabular-nums">
                 {invoices.map((inv) => (
                   <tr
                     key={inv.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    className="hover:bg-[#F8FAFD] dark:hover:bg-[#20293C] transition-colors"
                   >
-                    <td className="px-6 py-3 font-mono text-xs text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="px-6 py-3.5 font-mono text-xs text-[#1F1F1F] dark:text-[#E3E7EF] whitespace-nowrap">
                       {inv.invoiceNumber}
                     </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-[#444746] dark:text-[#B4BAC6] whitespace-nowrap">
                       {inv.planName}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-xs text-[#5F6368] dark:text-[#9AA0A6] whitespace-nowrap">
                       {inv.issuedDate}
                     </td>
-                    <td className="px-4 py-3 text-xs capitalize whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-xs capitalize whitespace-nowrap">
                       <span
                         className={
                           inv.status === 'paid'
                             ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                             : inv.status === 'open'
                               ? 'text-amber-700 dark:text-amber-400 font-medium'
-                              : 'text-slate-500 dark:text-slate-400 font-medium'
+                              : 'text-[#5F6368] dark:text-[#9AA0A6] font-medium'
                         }
                       >
                         {inv.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right font-mono text-xs text-[#1F1F1F] dark:text-[#E3E7EF] whitespace-nowrap">
                       {formatCurrency(inv.amountCents, inv.currency)}
                     </td>
-                    <td className="px-6 py-3 text-right whitespace-nowrap">
+                    <td className="px-6 py-3.5 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setSelectedInvoice(inv)}
-                        className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA] hover:underline cursor-pointer"
                       >
                         View
                       </button>
@@ -920,15 +946,15 @@ export function SubscriptionView({
       {/* Receipt Modal */}
       {selectedInvoice && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6">
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="m3-spring-enter w-full max-w-md m3-card p-6 sm:p-7 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">madebyG Receipt</p>
-                <h3 className="mt-1 font-mono text-lg font-medium text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">madebyG Receipt</p>
+                <h3 className="mt-1 font-mono text-lg font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                   {selectedInvoice.invoiceNumber}
                 </h3>
               </div>
@@ -936,46 +962,46 @@ export function SubscriptionView({
                 type="button"
                 aria-label="Close receipt"
                 onClick={() => setSelectedInvoice(null)}
-                className="no-print text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="no-print w-8 h-8 rounded-full inline-flex items-center justify-center text-[#5F6368] hover:bg-[#EDF2FA] dark:hover:bg-white/[0.08] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <dl className="py-5 space-y-3 text-sm tabular-nums">
+            <dl className="py-5 space-y-3 text-sm font-light tabular-nums">
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400">Billed to</dt>
-                <dd className="text-slate-900 dark:text-slate-100 text-right">
+                <dt className="text-[#5F6368] dark:text-[#9AA0A6]">Billed to</dt>
+                <dd className="text-[#1F1F1F] dark:text-[#E3E7EF] text-right">
                   {privateInfo.billingName || account.displayName}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400">Plan</dt>
-                <dd className="text-slate-900 dark:text-slate-100 text-right">
+                <dt className="text-[#5F6368] dark:text-[#9AA0A6]">Plan</dt>
+                <dd className="text-[#1F1F1F] dark:text-[#E3E7EF] text-right">
                   {selectedInvoice.planName}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400">Issued</dt>
-                <dd className="text-slate-900 dark:text-slate-100">{selectedInvoice.issuedDate}</dd>
+                <dt className="text-[#5F6368] dark:text-[#9AA0A6]">Issued</dt>
+                <dd className="text-[#1F1F1F] dark:text-[#E3E7EF]">{selectedInvoice.issuedDate}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500 dark:text-slate-400">Status</dt>
+                <dt className="text-[#5F6368] dark:text-[#9AA0A6]">Status</dt>
                 <dd className="capitalize font-medium text-emerald-700 dark:text-emerald-400">
                   {selectedInvoice.status}
                 </dd>
               </div>
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between gap-4 font-medium">
-                <dt className="text-slate-900 dark:text-slate-100">Total</dt>
-                <dd className="font-mono text-slate-900 dark:text-slate-100">
+              <div className="pt-3 border-t border-[#E6EAF0] dark:border-white/[0.08] flex justify-between gap-4 font-medium">
+                <dt className="text-[#1F1F1F] dark:text-[#E3E7EF]">Total</dt>
+                <dd className="font-mono text-[#1F1F1F] dark:text-[#E3E7EF]">
                   {formatCurrency(selectedInvoice.amountCents, selectedInvoice.currency)} USD
                 </dd>
               </div>
             </dl>
-            <div className="no-print flex items-center justify-end gap-2 pt-2">
+            <div className="no-print flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer"
+                className="m3-btn-outlined"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print
@@ -983,7 +1009,7 @@ export function SubscriptionView({
               <button
                 type="button"
                 onClick={() => handleDownloadInvoice(selectedInvoice)}
-                className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white inline-flex items-center gap-1.5 cursor-pointer"
+                className="m3-btn-filled"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download

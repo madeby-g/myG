@@ -603,22 +603,28 @@ service cloud.firestore {
             isOwner(userId)
             && (
               (
-                (!('approvalStatus' in existing()) || !('canSwitchToPlus' in existing()))
-                && incoming().canSwitchToPlus == false
+                (
+                  !('accountEmail' in existing())
+                  || !('approvalStatus' in existing())
+                  || !('plusGrantedByAdmin' in existing())
+                  || !('canSwitchToPlus' in existing())
+                  || !('accessCardUsed' in existing())
+                )
                 && (
-                  (
-                    !('approvalStatus' in existing())
-                    && incoming().approvalStatus == 'pending'
-                    && incoming().plusGrantedByAdmin == false
-                    && incoming().accessCardUsed == ''
-                  )
-                  ||
-                  (
-                    'approvalStatus' in existing()
-                    && incoming().approvalStatus == existing().approvalStatus
-                    && incoming().plusGrantedByAdmin == existing().plusGrantedByAdmin
-                    && incoming().accessCardUsed == existing().accessCardUsed
-                  )
+                  ('approvalStatus' in existing() && incoming().approvalStatus == existing().approvalStatus)
+                  || (!('approvalStatus' in existing()) && incoming().approvalStatus == 'pending')
+                )
+                && (
+                  ('plusGrantedByAdmin' in existing() && incoming().plusGrantedByAdmin == existing().plusGrantedByAdmin)
+                  || (!('plusGrantedByAdmin' in existing()) && incoming().plusGrantedByAdmin == false)
+                )
+                && (
+                  ('canSwitchToPlus' in existing() && incoming().canSwitchToPlus == existing().canSwitchToPlus)
+                  || (!('canSwitchToPlus' in existing()) && incoming().canSwitchToPlus == false)
+                )
+                && (
+                  ('accessCardUsed' in existing() && incoming().accessCardUsed == existing().accessCardUsed)
+                  || (!('accessCardUsed' in existing()) && incoming().accessCardUsed == '')
                 )
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'accountEmail', 'approvalStatus', 'plusGrantedByAdmin', 'canSwitchToPlus', 'accessCardUsed', 'updatedAt'

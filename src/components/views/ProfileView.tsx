@@ -135,24 +135,21 @@ export function ProfileView({
   return (
     <div className="space-y-8">
       <SectionHeader
-        title="Personal info & preferences"
-        description="Update your name, photo, regional defaults, and private recovery contact linked to your myG account."
+        title="Personal info"
+        description="Info about you and your preferences across madebyG services."
       />
 
       {/* Basic Identity Form */}
-      <form
-        onSubmit={handleSaveProfile}
-        className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-6"
-      >
-        <div className="space-y-4 pb-6 border-b border-slate-200/70 dark:border-slate-800/70">
+      <form onSubmit={handleSaveProfile} className="m3-card p-6 sm:p-8 space-y-6">
+        <div className="space-y-5 pb-6 border-b border-[#E6EAF0] dark:border-white/[0.08]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
-              <UserAvatar src={avatarUrl} name={displayName} size="lg" />
+              <UserAvatar src={avatarUrl} name={displayName} size="lg" expressiveFrame />
               <div className="min-w-0">
-                <h2 className="text-[15px] font-normal text-slate-900 dark:text-slate-100">
+                <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Profile picture &amp; basic info
                 </h2>
-                <p className="mt-1 text-sm font-light text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
                   Upload a photo, choose a monogram preset, or paste an image URL.
                 </p>
               </div>
@@ -160,14 +157,14 @@ export function ProfileView({
             <button
               type="button"
               onClick={() => setShowPhotoEditor((prev) => !prev)}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-normal border border-slate-200 dark:border-slate-700 text-[#0066FF] dark:text-[#2E8BFF] hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+              className="m3-btn-tonal self-start sm:self-auto"
             >
               {showPhotoEditor ? 'Close' : 'Change photo'}
             </button>
           </div>
 
           {showPhotoEditor && (
-            <div className="rounded-lg bg-slate-50/80 dark:bg-[#0B0E14] border border-slate-200/80 dark:border-slate-800/80 p-4">
+            <div className="m3-tonal-panel p-5">
               <AvatarPicker
                 displayName={displayName}
                 value={avatarUrl}
@@ -218,7 +215,7 @@ export function ProfileView({
           <button
             type="submit"
             disabled={savingProfile}
-            className="min-h-[42px] px-5 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="m3-btn-filled min-h-[44px] px-6 py-2 text-sm"
           >
             {savingProfile ? 'Saving...' : 'Save basic info'}
           </button>
@@ -226,18 +223,18 @@ export function ProfileView({
       </form>
 
       {/* Appearance Theme Selector */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <section className="m3-card p-6 sm:p-8">
+        <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
           Appearance
         </h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
           Choose how myG and supported madebyG web portals look on your devices.
         </p>
 
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {(
             [
-              { id: 'light', label: 'Light', desc: 'Crisp alabaster canvas', icon: Sun },
+              { id: 'light', label: 'Light', desc: 'Crisp Material tonal canvas', icon: Sun },
               { id: 'dark', label: 'Dark', desc: 'Low-glare nocturnal slate', icon: Moon },
               { id: 'system', label: 'System', desc: 'Match device setting', icon: Monitor },
             ] as const
@@ -249,22 +246,28 @@ export function ProfileView({
                 key={opt.id}
                 type="button"
                 onClick={() => handleSelectTheme(opt.id)}
-                className={`text-left p-4 rounded-lg border transition-colors cursor-pointer flex items-start gap-3 ${
+                className={`text-left p-4 rounded-[22px] transition-all duration-150 cursor-pointer flex items-start gap-3 ${
                   active
-                    ? 'border-blue-700 dark:border-blue-500 bg-blue-50/60 dark:bg-blue-950/30'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-[#D3E3FD]/65 dark:bg-[#00368F]/50 ring-2 ring-[#0066FF] dark:ring-[#7CACF8]'
+                    : 'bg-[#EDF2FA] dark:bg-[#131A26] hover:bg-[#E5ECF7] dark:hover:bg-[#182131]'
                 }`}
               >
-                <Icon
-                  className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    active ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
+                <div
+                  className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                    active
+                      ? 'bg-[#D3E3FD] dark:bg-[#0044B8] text-[#0052D4] dark:text-[#D3E3FD]'
+                      : 'bg-white dark:bg-[#1B2333] text-[#5F6368] dark:text-[#9AA0A6]'
                   }`}
-                />
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                     {opt.label}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{opt.desc}</p>
+                  <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#B4BAC6]">
+                    {opt.desc}
+                  </p>
                 </div>
               </button>
             );
@@ -273,15 +276,12 @@ export function ProfileView({
       </section>
 
       {/* Contact & Recovery Info (PII Isolated) */}
-      <form
-        onSubmit={handleSaveContact}
-        className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-6"
-      >
-        <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Private contact & recovery
+      <form onSubmit={handleSaveContact} className="m3-card p-6 sm:p-8 space-y-6">
+        <div className="pb-5 border-b border-[#E6EAF0] dark:border-white/[0.08]">
+          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+            Contact &amp; recovery info
           </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
             Stored strictly in your private account record. Used only for sign-in recovery and billing notices.
           </p>
         </div>
@@ -292,7 +292,7 @@ export function ProfileView({
             label="Primary myG email"
             value={privateInfo.email}
             disabled
-            helper="Managed through your linked Google sign-in."
+            helper="Managed through your linked sign-in."
           />
           <InputField
             id="recoveryEmail"
@@ -340,7 +340,7 @@ export function ProfileView({
           <button
             type="submit"
             disabled={savingContact}
-            className="min-h-[42px] px-5 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="m3-btn-filled min-h-[44px] px-6 py-2 text-sm"
           >
             {savingContact ? 'Saving...' : 'Save contact details'}
           </button>

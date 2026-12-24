@@ -30,6 +30,7 @@ import {
 import {
   ConfirmDialog,
   InputField,
+  LinearMeter,
   SectionHeader,
   SelectField,
   SettingRow,
@@ -89,7 +90,7 @@ export function SecurityView({
 
   const checklist = [
     {
-      label: 'Primary Google login verified',
+      label: 'Primary sign-in verified',
       done: emailVerified,
       note: emailVerified ? 'Email verified by provider' : 'Verification pending',
     },
@@ -109,6 +110,8 @@ export function SecurityView({
       note: passkeys.length > 0 ? `${passkeys.length} registered` : 'Faster passwordless sign-in',
     },
   ];
+
+  const completedCount = checklist.filter((c) => c.done).length;
 
   const handleToggle2FA = async (next: boolean) => {
     setBusyKey('2fa');
@@ -313,24 +316,26 @@ export function SecurityView({
   return (
     <div className="space-y-8">
       <SectionHeader
-        title="Sign-in & security"
-        description="Settings and recommendations that protect your unified myG login across portalbyG, homebyG, searchbyG, tunesbyG, mailbyG, and createbyG."
+        title="Security"
+        description="Settings and recommendations to help you keep your unified myG Account secure across all madebyG services."
       />
 
-      {/* Security Checkup Summary */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Security checkup
+      {/* Security Checkup Summary with M3 Progress Bar */}
+      <section className="m3-card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+            Security Checkup
           </h2>
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-            {checklist.filter((c) => c.done).length} of {checklist.length} recommended actions complete
+          <span className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA] tabular-nums">
+            {completedCount} of {checklist.length} recommended actions complete
           </span>
         </div>
 
-        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+        <LinearMeter percent={(completedCount / checklist.length) * 100} label="Security recommendations completed" />
+
+        <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07]">
           {checklist.map((item) => (
-            <div key={item.label} className="py-3.5 flex items-start sm:items-center justify-between gap-4">
+            <div key={item.label} className="py-4 flex items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 {item.done ? (
                   <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
@@ -338,10 +343,12 @@ export function SecurityView({
                   <CircleAlert className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                 )}
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-normal text-[#1F1F1F] dark:text-[#E3E7EF]">
                     {item.label}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.note}</p>
+                  <p className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] mt-0.5">
+                    {item.note}
+                  </p>
                 </div>
               </div>
               <span
@@ -358,73 +365,82 @@ export function SecurityView({
         </div>
       </section>
 
-      {/* Sign-in Controls */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl px-6 sm:px-8 py-2">
-        <SettingRow
-          title="Linked sign-in provider"
-          meta={emailVerified ? 'Verified' : 'Unverified'}
-          description={`Authenticated via Google (${privateInfo.email}). Password management is handled by your Google account.`}
-          control={
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              Google SSO
-            </span>
-          }
-        />
-        <SettingRow
-          title="Two-step verification"
-          meta={account.twoFactorEnabled ? 'On' : 'Off'}
-          description="Add a second verification check whenever signing into sensitive madebyG services like mailbyG and billing."
-          control={
-            <ToggleSwitch
-              label="Toggle two-step verification"
-              checked={account.twoFactorEnabled}
-              disabled={busyKey === '2fa'}
-              onChange={handleToggle2FA}
-            />
-          }
-        />
-        <SettingRow
-          title="New sign-in alerts"
-          meta={account.loginAlertsEnabled ? 'On' : 'Off'}
-          description="Send a security notice when your myG account signs in from a new browser or device."
-          control={
-            <ToggleSwitch
-              label="Toggle new sign-in alerts"
-              checked={account.loginAlertsEnabled}
-              disabled={busyKey === 'alerts'}
-              onChange={handleToggleAlerts}
-            />
-          }
-        />
-        <SettingRow
-          title="Backup recovery codes"
-          meta={
-            account.recoveryCodesGeneratedAt
-              ? `Last generated ${account.recoveryCodesGeneratedAt}`
-              : 'Not generated'
-          }
-          description="One-time emergency codes in case you lose access to your primary verification device."
-          control={
-            <button
-              type="button"
-              disabled={busyKey === 'codes'}
-              onClick={handleGenerateCodes}
-              className="min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-            >
-              {busyKey === 'codes' ? 'Generating...' : 'Generate codes'}
-            </button>
-          }
-        />
+      {/* Sign-in Controls as M3 Expressive Segmented List */}
+      <section className="space-y-2.5">
+        <h2 className="px-2 text-sm font-medium text-[#444746] dark:text-[#B4BAC6]">
+          How you sign in to myG
+        </h2>
+        <div className="m3-list-group">
+          <SettingRow
+            segmented
+            title="Linked sign-in provider"
+            meta={emailVerified ? 'Verified' : 'Unverified'}
+            description={`Authenticated via (${privateInfo.email}). Password management is handled by your sign-in provider.`}
+            control={
+              <span className="text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6] whitespace-nowrap">
+                Single Sign-On
+              </span>
+            }
+          />
+          <SettingRow
+            segmented
+            title="Two-step verification"
+            meta={account.twoFactorEnabled ? 'On' : 'Off'}
+            description="Add a second verification check whenever signing into sensitive madebyG services like mailbyG and billing."
+            control={
+              <ToggleSwitch
+                label="Toggle two-step verification"
+                checked={account.twoFactorEnabled}
+                disabled={busyKey === '2fa'}
+                onChange={handleToggle2FA}
+              />
+            }
+          />
+          <SettingRow
+            segmented
+            title="New sign-in alerts"
+            meta={account.loginAlertsEnabled ? 'On' : 'Off'}
+            description="Send a security notice when your myG account signs in from a new browser or device."
+            control={
+              <ToggleSwitch
+                label="Toggle new sign-in alerts"
+                checked={account.loginAlertsEnabled}
+                disabled={busyKey === 'alerts'}
+                onChange={handleToggleAlerts}
+              />
+            }
+          />
+          <SettingRow
+            segmented
+            title="Backup recovery codes"
+            meta={
+              account.recoveryCodesGeneratedAt
+                ? `Last generated ${account.recoveryCodesGeneratedAt}`
+                : 'Not generated'
+            }
+            description="One-time emergency codes in case you lose access to your primary verification device."
+            control={
+              <button
+                type="button"
+                disabled={busyKey === 'codes'}
+                onClick={handleGenerateCodes}
+                className="m3-btn-tonal"
+              >
+                {busyKey === 'codes' ? 'Generating...' : 'Generate codes'}
+              </button>
+            }
+          />
+        </div>
       </section>
 
       {backupCodes && (
-        <section className="bg-white dark:bg-[#111827] border border-blue-200 dark:border-blue-900/60 rounded-xl p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <section className="m3-card p-6 sm:p-8 ring-2 ring-[#0066FF]/35 dark:ring-[#7CACF8]/35">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E6EAF0] dark:border-white/[0.08]">
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                 Save your recovery codes
               </h3>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
                 These are displayed once in your browser and not stored in plaintext in the database.
               </p>
             </div>
@@ -432,7 +448,7 @@ export function SecurityView({
               <button
                 type="button"
                 onClick={handleCopyCodes}
-                className="min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="m3-btn-outlined min-h-[38px] px-4 py-1.5 text-xs"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Copy
@@ -440,7 +456,7 @@ export function SecurityView({
               <button
                 type="button"
                 onClick={handleDownloadCodes}
-                className="min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="m3-btn-filled min-h-[38px] px-4 py-1.5 text-xs"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download
@@ -451,7 +467,7 @@ export function SecurityView({
             {backupCodes.map((code) => (
               <div
                 key={code}
-                className="px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 font-mono text-sm text-center text-slate-900 dark:text-slate-100 tabular-nums"
+                className="px-3 py-3 rounded-2xl bg-[#EDF2FA] dark:bg-[#131A26] font-mono text-sm text-center text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums"
               >
                 {code}
               </div>
@@ -461,13 +477,13 @@ export function SecurityView({
       )}
 
       {/* Passkeys & Security Keys */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+      <section className="m3-card p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E6EAF0] dark:border-white/[0.08]">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Passkeys & security keys
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+              Passkeys &amp; security keys
             </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
               Register Touch ID, Face ID, Windows Hello, or a hardware key for your myG login.
             </p>
           </div>
@@ -475,7 +491,7 @@ export function SecurityView({
             type="button"
             disabled={!webAuthnReady}
             onClick={handleTogglePasskeyForm}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="m3-btn-filled min-h-[42px] px-5 py-2 text-sm shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add passkey
@@ -483,13 +499,13 @@ export function SecurityView({
         </div>
 
         {!webAuthnReady && (
-          <p className="mt-4 px-4 py-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-200">
+          <p className="mt-4 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200">
             This browser does not support WebAuthn passkeys. Try Chrome, Safari, Edge, or Firefox over HTTPS.
           </p>
         )}
 
         {webAuthnReady && inIframe && (
-          <p className="mt-4 px-4 py-3 rounded-lg bg-slate-50 dark:bg-[#0B0E14] border border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-400">
+          <p className="mt-4 px-4 py-3 rounded-2xl bg-[#EDF2FA] dark:bg-[#131A26] text-xs font-light text-[#444746] dark:text-[#B4BAC6]">
             Note: Embedded preview frames often restrict device biometric prompts. If your browser blocks the prompt, open myG directly in a standalone tab.
           </p>
         )}
@@ -497,7 +513,7 @@ export function SecurityView({
         {passkeyError && (
           <div
             role="alert"
-            className="mt-4 px-4 py-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs leading-relaxed text-rose-800 dark:text-rose-200"
+            className="mt-4 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-xs leading-relaxed text-rose-800 dark:text-rose-200"
           >
             {passkeyError}
           </div>
@@ -506,7 +522,7 @@ export function SecurityView({
         {showPasskeyForm && (
           <form
             onSubmit={handleAddPasskey}
-            className="py-5 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
+            className="py-5 border-b border-[#E6EAF0] dark:border-white/[0.08] grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
           >
             <InputField
               id="passkeyLabel"
@@ -537,7 +553,7 @@ export function SecurityView({
               <button
                 type="submit"
                 disabled={busyKey === 'passkey' || !webAuthnReady}
-                className="min-h-[42px] px-4 py-2 rounded-lg text-sm font-medium bg-blue-700 text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="m3-btn-filled min-h-[48px] px-5 py-2 text-sm"
               >
                 {busyKey === 'passkey' ? 'Waiting for device...' : 'Create passkey'}
               </button>
@@ -547,7 +563,7 @@ export function SecurityView({
                   setShowPasskeyForm(false);
                   setPasskeyError(null);
                 }}
-                className="min-h-[42px] px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                className="m3-btn-outlined min-h-[48px] px-4 py-2"
               >
                 Cancel
               </button>
@@ -557,30 +573,30 @@ export function SecurityView({
 
         {passkeys.length === 0 ? (
           <div className="py-8 text-center">
-            <KeyRound className="w-6 h-6 mx-auto text-slate-400" />
-            <p className="mt-2.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+            <KeyRound className="w-6 h-6 mx-auto text-[#747775]" />
+            <p className="mt-2.5 text-sm font-normal text-[#1F1F1F] dark:text-[#E3E7EF]">
               No passkeys added yet
             </p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-sm font-light text-[#5F6368] dark:text-[#9AA0A6]">
               Create a real device passkey or hardware key with biometrics for fast verification.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07]">
             {passkeys.map((pk) => (
               <div key={pk.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                    <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF] truncate">
                       {pk.label}
                     </p>
                     {pk.credentialId && (
-                      <span className="text-xs font-normal text-blue-700 dark:text-blue-400">
+                      <span className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
                         WebAuthn active
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                     {pk.keyType === 'security-key'
                       ? 'Hardware key'
                       : pk.keyType === 'synced'
@@ -596,9 +612,9 @@ export function SecurityView({
                       type="button"
                       disabled={!webAuthnReady || busyKey === `verify_${pk.id}`}
                       onClick={() => void handleVerifyPasskey(pk)}
-                      className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="m3-btn-tonal min-h-[38px] px-4 py-1.5 text-xs"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <ShieldCheck className="w-3.5 h-3.5" />
                       {busyKey === `verify_${pk.id}` ? 'Verifying...' : 'Verify'}
                     </button>
                   )}
@@ -607,7 +623,7 @@ export function SecurityView({
                     disabled={busyKey === pk.id}
                     onClick={() => handleRemovePasskey(pk.id)}
                     aria-label={`Remove ${pk.label}`}
-                    className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Remove
@@ -620,13 +636,13 @@ export function SecurityView({
       </section>
 
       {/* Active Devices & Sessions */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+      <section className="m3-card p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E6EAF0] dark:border-white/[0.08]">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               Your devices
             </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
               Review browsers and devices authorized with your myG login.
             </p>
           </div>
@@ -634,7 +650,7 @@ export function SecurityView({
             <button
               type="button"
               onClick={() => setShowSessionForm((prev) => !prev)}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+              className="m3-btn-tonal"
             >
               Add device
             </button>
@@ -642,7 +658,7 @@ export function SecurityView({
               <button
                 type="button"
                 onClick={() => setConfirmSignOutOthers(true)}
-                className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] px-4 py-2 rounded-full active:rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer whitespace-nowrap transition-all"
               >
                 Sign out others
               </button>
@@ -653,7 +669,7 @@ export function SecurityView({
         {showSessionForm && (
           <form
             onSubmit={handleAddSession}
-            className="py-5 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
+            className="py-5 border-b border-[#E6EAF0] dark:border-white/[0.08] grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
           >
             <InputField
               id="deviceName"
@@ -682,33 +698,35 @@ export function SecurityView({
             <button
               type="submit"
               disabled={busyKey === 'session_add'}
-              className="min-h-[42px] px-4 py-2 rounded-lg text-sm font-medium bg-blue-700 text-white hover:bg-blue-800 cursor-pointer whitespace-nowrap disabled:opacity-50"
+              className="m3-btn-filled min-h-[48px] px-5 py-2 text-sm"
             >
               {busyKey === 'session_add' ? 'Saving...' : 'Save device'}
             </button>
           </form>
         )}
 
-        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+        <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07]">
           {sessions.map((s) => (
             <div
               key={s.id}
               className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <Laptop className="w-4 h-4 mt-1 shrink-0 text-slate-400" />
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-[#EDF2FA] dark:bg-[#232C3F] text-[#444746] dark:text-[#D3E3FD] flex items-center justify-center shrink-0">
+                  <Laptop className="w-4 h-4" />
+                </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                       {s.deviceName}
                     </p>
                     {s.isCurrent && (
-                      <span className="text-xs font-medium text-blue-700 dark:text-blue-400">
+                      <span className="text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA]">
                         This session
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                     {s.browser}
                     <span className="mx-1.5" aria-hidden="true">·</span>
                     {s.location}
@@ -718,12 +736,12 @@ export function SecurityView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={busyKey === s.id}
                   onClick={() => handleToggleTrust(s.id, !s.trusted)}
-                  className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap"
+                  className="m3-btn-outlined min-h-[34px] px-3.5 py-1 text-xs"
                 >
                   {s.trusted ? 'Trusted' : 'Mark trusted'}
                 </button>
@@ -732,7 +750,7 @@ export function SecurityView({
                     type="button"
                     disabled={busyKey === s.id}
                     onClick={() => handleRevokeSession(s.id)}
-                    className="text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer whitespace-nowrap"
+                    className="min-h-[34px] px-3 py-1 rounded-full text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/35 cursor-pointer whitespace-nowrap"
                   >
                     Revoke
                   </button>

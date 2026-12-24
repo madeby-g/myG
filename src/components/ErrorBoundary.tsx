@@ -35,18 +35,18 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B0F17] p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+        <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9] dark:bg-[#0E131D] p-6">
+          <div className="max-w-md w-full m3-card m3-spring-enter p-8">
+            <h1 className="text-xl font-normal text-[#1F1F1F] dark:text-[#E3E7EF]">
               Something went wrong
             </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed break-words">
+            <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#9BA5B8] leading-relaxed break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors cursor-pointer"
+              className="mt-6 m3-btn-filled"
             >
               Reload myG
             </button>

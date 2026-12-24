@@ -271,7 +271,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
             type="button"
             onClick={() => void loadData()}
             disabled={loading}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="m3-btn-outlined shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -280,14 +280,16 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
       />
 
       {/* Navidrome Automation Status Strip */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <Music2 className="w-4 h-4 mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+      <section className="m3-card-compact px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-full bg-[#D3E3FD] dark:bg-[#0044B8] text-[#001D4F] dark:text-[#D3E3FD] flex items-center justify-center shrink-0">
+            <Music2 className="w-4 h-4" />
+          </div>
           <div>
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+            <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               tunesbyG account automation
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#9BA5B8] leading-relaxed">
               {navStatus === null
                 ? 'Checking server secret configuration...'
                 : navStatus.configured
@@ -306,7 +308,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
               ? 'text-emerald-700 dark:text-emerald-400'
               : navStatus?.configured
                 ? 'text-amber-700 dark:text-amber-400'
-                : 'text-slate-500 dark:text-slate-400'
+                : 'text-[#444746] dark:text-[#9BA5B8]'
           }`}
         >
           {navStatus?.configured && navStatus.reachable
@@ -318,7 +320,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
       </section>
 
       {/* Segmented Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 w-fit">
+      <div className="m3-segmented flex-wrap">
         {(
           [
             { id: 'requests', label: `Requests (${pendingUsers.length})` },
@@ -331,11 +333,8 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`px-4 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-              tab === item.id
-                ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
+            className="m3-segmented-item tabular-nums"
+            data-active={tab === item.id ? 'true' : 'false'}
           >
             {item.label}
           </button>
@@ -344,36 +343,40 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
 
       {/* Tab 1: Pending Sign-Up Requests */}
       {tab === 'requests' && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+        <section className="space-y-3">
+          <div className="px-1">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               Pending sign-up requests
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#9BA5B8]">
               Accepting a request automatically creates a tunesbyG login and saves it for auto sign-in.
             </p>
           </div>
 
           {loading ? (
-            <p className="px-6 py-8 text-sm text-slate-500 dark:text-slate-400">
-              Loading requests...
-            </p>
+            <div className="m3-card-compact px-6 py-8">
+              <p className="text-sm font-light text-[#444746] dark:text-[#9BA5B8]">
+                Loading requests...
+              </p>
+            </div>
           ) : pendingUsers.length === 0 ? (
-            <p className="px-6 py-10 text-sm text-slate-500 dark:text-slate-400 text-center">
-              All caught up — no accounts are waiting for verification.
-            </p>
+            <div className="m3-card-compact px-6 py-10 text-center">
+              <p className="text-sm font-light text-[#444746] dark:text-[#9BA5B8]">
+                All caught up — no accounts are waiting for verification.
+              </p>
+            </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="m3-list-group">
               {pendingUsers.map((u) => (
                 <div
                   key={u.ownerId}
-                  className="px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="m3-list-item px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <p className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF] truncate">
                       {u.displayName}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 truncate">
+                    <p className="mt-0.5 text-xs font-light text-[#444746] dark:text-[#9BA5B8] truncate">
                       {u.accountEmail}
                     </p>
                   </div>
@@ -394,7 +397,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                           `Approved ${u.displayName} (Core access)`,
                         )
                       }
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="m3-btn-tonal min-h-[38px] px-4 py-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       {busyId === `music_${u.ownerId}` ? 'Creating Music login...' : 'Approve'}
@@ -414,7 +417,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                           `Approved ${u.displayName} with Plus`,
                         )
                       }
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="m3-btn-filled min-h-[38px] px-4 py-1.5"
                     >
                       Approve + Plus
                     </button>
@@ -432,7 +435,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                           `Declined request from ${u.displayName}.`,
                         )
                       }
-                      className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="min-h-[38px] px-4 py-1.5 rounded-full text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50 transition-all duration-150 ease-[cubic-bezier(0.34,1.4,0.64,1)] active:rounded-xl"
                     >
                       <X className="w-3.5 h-3.5" />
                       Decline
@@ -447,19 +450,19 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
 
       {/* Tab 2: Users, Plus Switch Permission, & Navidrome Provisioning */}
       {tab === 'users' && (
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              All accounts & permissions
+        <section className="m3-card overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#E6EAF0] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+              All accounts &amp; permissions
             </h2>
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#444746] dark:text-[#9BA5B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name or email..."
-                className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] pl-9 pr-4 py-1.5 text-xs rounded-full bg-[#EDF2FA] dark:bg-[#131A26] border border-transparent text-[#1F1F1F] dark:text-[#E3E7EF] placeholder:text-[#747775] focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:focus:ring-[#4D9AFF]"
               />
             </div>
           </div>
@@ -467,7 +470,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6EAF0] dark:border-white/[0.08] text-xs font-medium text-[#444746] dark:text-[#9BA5B8]">
                   <th className="px-6 py-3">User</th>
                   <th className="px-4 py-3">Verification</th>
                   <th className="px-4 py-3">Can switch to Plus</th>
@@ -475,14 +478,14 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                   <th className="px-6 py-3 text-right">tunesbyG</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+              <tbody className="divide-y divide-[#E6EAF0] dark:divide-white/[0.06] text-xs">
                 {filteredUsers.map((u) => (
-                  <tr key={u.ownerId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <tr key={u.ownerId} className="hover:bg-[#F0F4F9]/75 dark:hover:bg-[#232C3F]/45 transition-colors">
                     <td className="px-6 py-3.5">
-                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                      <p className="font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                         {u.displayName}
                       </p>
-                      <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="font-light text-[#444746] dark:text-[#9BA5B8] mt-0.5">
                         {u.accountEmail}
                       </p>
                     </td>
@@ -507,7 +510,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                             );
                           }
                         }}
-                        className="min-h-[34px] px-2.5 py-1 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                        className="min-h-[34px] px-3 py-1 text-xs rounded-2xl bg-[#EDF2FA] dark:bg-[#131A26] border border-transparent text-[#1F1F1F] dark:text-[#E3E7EF] focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:focus:ring-[#4D9AFF]"
                       >
                         <option value="approved">Approved</option>
                         <option value="pending">Pending</option>
@@ -530,7 +533,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                             )
                           }
                         />
-                        <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <span className="font-light text-[#444746] dark:text-[#9BA5B8] whitespace-nowrap">
                           {u.canSwitchToPlus ? 'Allowed' : 'Locked'}
                         </span>
                       </div>
@@ -555,7 +558,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                             )
                           }
                         />
-                        <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <span className="font-light text-[#444746] dark:text-[#9BA5B8] whitespace-nowrap">
                           {u.plusGrantedByAdmin ? 'Unlocked' : 'Off'}
                         </span>
                       </div>
@@ -565,7 +568,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                         type="button"
                         disabled={busyId === `music_${u.ownerId}` || !navStatus?.configured}
                         onClick={() => void handleProvisionMusic(u)}
-                        className="min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="m3-btn-tonal min-h-[34px] px-3.5 py-1"
                       >
                         <Music2 className="w-3.5 h-3.5" />
                         {busyId === `music_${u.ownerId}` ? 'Adding...' : 'Add to Music'}
@@ -584,13 +587,13 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
         <div className="space-y-6">
           <form
             onSubmit={handleCreateCard}
-            className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-5"
+            className="m3-card p-6 sm:p-8 space-y-5"
           >
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                 Issue a myG Access Card
               </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#9BA5B8]">
                 Generates a single-use 16-digit card number (Visa-style format). Give it to someone you know so they can skip waiting for approval during sign-up.
               </p>
             </div>
@@ -607,13 +610,13 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                   onChange={(e) => setCardLabel(e.target.value)}
                 />
               </div>
-              <div className="md:col-span-3 flex items-center gap-3 min-h-[42px]">
+              <div className="md:col-span-3 flex items-center gap-3 min-h-[44px]">
                 <ToggleSwitch
                   label="Unlock plusbyG with this card"
                   checked={cardGrantsPlus}
                   onChange={setCardGrantsPlus}
                 />
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E7EF] whitespace-nowrap">
                   Includes Plus
                 </span>
               </div>
@@ -621,7 +624,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                 <button
                   type="submit"
                   disabled={creatingCard}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="m3-btn-filled w-full min-h-[44px]"
                 >
                   <Plus className="w-4 h-4" />
                   {creatingCard ? 'Generating...' : 'Generate card'}
@@ -630,30 +633,30 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
             </div>
           </form>
 
-          <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Issued access cards
-              </h2>
-            </div>
+          <section className="space-y-3">
+            <h2 className="px-1 text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+              Issued access cards
+            </h2>
 
             {cards.length === 0 ? (
-              <div className="px-6 py-10 text-center">
-                <CreditCard className="w-6 h-6 mx-auto text-slate-400" />
-                <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400">
+              <div className="m3-card-compact px-6 py-10 text-center">
+                <div className="w-11 h-11 rounded-full mx-auto bg-[#D3E3FD] dark:bg-[#0044B8] text-[#001D4F] dark:text-[#D3E3FD] flex items-center justify-center">
+                  <CreditCard className="w-5 h-5" />
+                </div>
+                <p className="mt-3 text-sm font-light text-[#444746] dark:text-[#9BA5B8]">
                   No access cards issued yet.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              <div className="m3-list-group">
                 {cards.map((card) => (
                   <div
                     key={card.id}
-                    className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="m3-list-item px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <p className="font-mono text-base font-medium tracking-wider text-slate-900 dark:text-slate-100 tabular-nums">
+                        <p className="font-mono text-base font-medium tracking-wider text-[#1F1F1F] dark:text-[#E3E7EF] tabular-nums">
                           {formatAccessCard(card.cardNumber)}
                         </p>
                         <button
@@ -662,13 +665,13 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                             void handleCopyText(formatAccessCard(card.cardNumber), 'card number')
                           }
                           aria-label={`Copy card ${card.label}`}
-                          className="text-xs font-medium text-blue-700 dark:text-blue-400 inline-flex items-center gap-1 hover:underline cursor-pointer"
+                          className="text-xs font-medium text-[#0066FF] dark:text-[#4D9AFF] inline-flex items-center gap-1 hover:underline cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           Copy
                         </button>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs font-light text-[#444746] dark:text-[#9BA5B8]">
                         <span>{card.label}</span>
                         <span className="mx-1.5" aria-hidden="true">·</span>
                         <span>{card.grantsPlus ? 'Unlocks plusbyG' : 'Core access only'}</span>
@@ -678,7 +681,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                             card.status === 'active'
                               ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                               : card.status === 'redeemed'
-                                ? 'text-slate-600 dark:text-slate-300 font-medium'
+                                ? 'text-[#1F1F1F] dark:text-[#E3E7EF] font-medium'
                                 : 'text-rose-700 dark:text-rose-400 font-medium'
                           }
                         >
@@ -697,7 +700,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                           type="button"
                           disabled={busyId === card.id}
                           onClick={() => handleRevokeCard(card.id)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="m3-btn-outlined min-h-[36px] px-3.5 py-1.5"
                         >
                           <Ban className="w-3.5 h-3.5" />
                           Revoke
@@ -708,7 +711,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                         disabled={busyId === card.id}
                         onClick={() => handleDeleteCard(card.id)}
                         aria-label={`Delete card ${card.label}`}
-                        className="p-2 text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -736,17 +739,17 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
       {/* One-time modal showing newly provisioned Navidrome login details */}
       {provisionedModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+          <div className="w-full max-w-md m3-card m3-spring-enter p-6 sm:p-7 space-y-5 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-lg font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                   tunesbyG account created
                 </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs font-light text-[#444746] dark:text-[#9BA5B8]">
                   Saved privately in this user&apos;s myG account so tunesbyG can sign them in automatically.
                 </p>
               </div>
@@ -754,44 +757,44 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                 type="button"
                 aria-label="Close"
                 onClick={() => setProvisionedModal(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#444746] dark:text-[#9BA5B8] hover:text-[#1F1F1F] dark:hover:text-[#E3E7EF] hover:bg-[#E9EEF6] dark:hover:bg-[#232C3F] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-sm bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div className="space-y-3 text-sm m3-tonal-panel p-4">
               <div className="flex justify-between gap-4">
-                <span className="text-slate-500 dark:text-slate-400">Server</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100">
+                <span className="font-light text-[#444746] dark:text-[#9BA5B8]">Server</span>
+                <span className="font-mono text-[#1F1F1F] dark:text-[#E3E7EF]">
                   {provisionedModal.serverHost}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-500 dark:text-slate-400">Username</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100">
+                <span className="font-light text-[#444746] dark:text-[#9BA5B8]">Username</span>
+                <span className="font-mono text-[#1F1F1F] dark:text-[#E3E7EF]">
                   {provisionedModal.username}
                 </span>
               </div>
               {provisionedModal.assignedLibrary && (
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-500 dark:text-slate-400">Library</span>
-                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                  <span className="font-light text-[#444746] dark:text-[#9BA5B8]">Library</span>
+                  <span className="font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                     {provisionedModal.assignedLibrary}
                   </span>
                 </div>
               )}
               {provisionedModal.tempPassword && (
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-500 dark:text-slate-400">Temp password</span>
-                  <span className="font-mono font-medium text-blue-700 dark:text-blue-400">
+                  <span className="font-light text-[#444746] dark:text-[#9BA5B8]">Temp password</span>
+                  <span className="font-mono font-medium text-[#0066FF] dark:text-[#4D9AFF]">
                     {provisionedModal.tempPassword}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2.5">
               {provisionedModal.tempPassword && (
                 <button
                   type="button"
@@ -801,7 +804,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
                       'Music login details',
                     )
                   }
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="m3-btn-outlined"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   Copy login
@@ -810,7 +813,7 @@ export function AdminView({ adminUid, onToast, onSelfUpdated }: AdminViewProps) 
               <button
                 type="button"
                 onClick={() => setProvisionedModal(null)}
-                className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white cursor-pointer"
+                className="m3-btn-filled"
               >
                 Done
               </button>

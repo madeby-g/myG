@@ -254,10 +254,10 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
   return (
     <div className="space-y-8">
       <SectionHeader
-        title="Connected services & linked accounts"
+        title="Connected apps & linked accounts"
         description="Control your unified myG login across all madebyG apps and link your existing tunesbyG login."
         action={
-          <div className="inline-flex items-center p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
+          <div className="m3-segmented">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -269,11 +269,8 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  filter === tab.id
-                    ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+                className="m3-segmented-item"
+                data-active={filter === tab.id ? 'true' : 'false'}
               >
                 {tab.label}
               </button>
@@ -283,13 +280,13 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
       />
 
       {/* Linked Standalone Accounts (tunesbyG sign-in) */}
-      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+      <section className="m3-card p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E6EAF0] dark:border-white/[0.08]">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               Linked standalone accounts
             </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6]">
               Sign in with your tunesbyG credentials to connect your library into {hasPlus ? 'plusbyG' : 'myG'}.
             </p>
           </div>
@@ -299,7 +296,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
               setLinkError(null);
               setShowLinkForm((prev) => !prev);
             }}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="m3-btn-filled shrink-0"
           >
             <Plus className="w-4 h-4" />
             Link account
@@ -307,16 +304,16 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
         </div>
 
         {bundle.musicAuth && (
-          <div className="py-5 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="py-5 border-b border-[#E6EAF0] dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center shrink-0 text-blue-700 dark:text-blue-400">
+              <div className="w-10 h-10 rounded-full bg-[#D3E3FD] dark:bg-[#0044B8] text-[#0052D4] dark:text-[#D3E3FD] flex items-center justify-center shrink-0">
                 <Music2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                   Automatic tunesbyG sign-in
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-mono">{bundle.musicAuth.username}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono">{bundle.musicAuth.serverHost}</span>
@@ -338,7 +335,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
               <button
                 type="button"
                 onClick={() => setShowSavedPassword((prev) => !prev)}
-                className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                className="m3-btn-outlined min-h-[36px] px-3.5 py-1.5"
               >
                 {showSavedPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 {showSavedPassword ? 'Hide' : 'Show'}
@@ -346,7 +343,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
               <button
                 type="button"
                 onClick={() => void handleCopyText(bundle.musicAuth!.password, 'Music password')}
-                className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                className="m3-btn-tonal min-h-[36px] px-3.5 py-1.5"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Copy
@@ -356,7 +353,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                 disabled={busyId === 'music_auth_delete'}
                 onClick={() => void handleRemoveMusicAutoLogin()}
                 aria-label="Remove saved tunesbyG sign-in"
-                className="p-2 text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer disabled:opacity-50"
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -367,7 +364,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
         {showLinkForm && (
           <form
             onSubmit={handleAddLinkedAccount}
-            className="py-5 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4"
+            className="py-5 border-b border-[#E6EAF0] dark:border-white/[0.08] grid grid-cols-1 md:grid-cols-2 gap-4"
           >
             <SelectField
               id="linkService"
@@ -446,10 +443,10 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                     onChange={setSaveMusicAutoLogin}
                   />
                   <div>
-                    <p className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                    <p className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                       Save for automatic tunesbyG sign-in
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                       Stores this login strictly in your private myG record so the tunesbyG app signs you in automatically when you use your myG account.
                     </p>
                   </div>
@@ -492,27 +489,27 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
             {linkError && (
               <div
                 role="alert"
-                className="md:col-span-2 px-4 py-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200"
+                className="md:col-span-2 px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-800 dark:text-rose-200"
               >
                 {linkError}
               </div>
             )}
 
-            <div className="md:col-span-2 flex justify-end gap-2">
+            <div className="md:col-span-2 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setShowLinkForm(false);
                   setLinkError(null);
                 }}
-                className="min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="m3-btn-outlined"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busyId === 'link_add'}
-                className="min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium bg-blue-700 text-white hover:bg-blue-800 cursor-pointer disabled:opacity-50"
+                className="m3-btn-filled"
               >
                 {busyId === 'link_add'
                   ? linkServiceKey === 'music'
@@ -528,16 +525,18 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
 
         {bundle.linkedAccounts.length === 0 ? (
           <div className="py-8 text-center">
-            <Link2 className="w-6 h-6 mx-auto text-slate-400" />
-            <p className="mt-2.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+            <div className="w-11 h-11 rounded-full mx-auto bg-[#EDF2FA] dark:bg-[#232C3F] text-[#0052D4] dark:text-[#A8C7FA] flex items-center justify-center">
+              <Link2 className="w-5 h-5" />
+            </div>
+            <p className="mt-3 text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
               No separate logins linked yet
             </p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Click <strong>Link account</strong> to sign in with your tunesbyG login or connect another standalone account.
+            <p className="mt-1 text-sm font-light text-[#5F6368] dark:text-[#9AA0A6]">
+              Click <strong className="font-medium">Link account</strong> to sign in with your tunesbyG login or connect another standalone account.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          <div className="divide-y divide-[#E6EAF0] dark:divide-white/[0.07]">
             {bundle.linkedAccounts.map((acct) => {
               const catalog = SERVICE_CATALOG.find((s) => s.key === acct.serviceKey);
               const Icon = SERVICE_ICONS[acct.serviceKey] || Link2;
@@ -547,19 +546,19 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                   className="py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-slate-700 dark:text-slate-300">
+                    <div className="w-10 h-10 rounded-full bg-[#EDF2FA] dark:bg-[#232C3F] text-[#0052D4] dark:text-[#A8C7FA] flex items-center justify-center shrink-0">
                       <Icon className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-baseline gap-x-2">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                           {acct.displayLabel}
                         </h3>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
                           {catalog?.name || acct.serviceKey}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 truncate">
+                      <p className="mt-0.5 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] truncate">
                         <span>{acct.externalEmail}</span>
                         <span className="mx-1.5" aria-hidden="true">·</span>
                         <span>{acct.librarySummary}</span>
@@ -579,7 +578,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                           planStatus: e.target.value as LinkedAccountPlanStatus,
                         })
                       }
-                      className="min-h-[36px] px-2.5 py-1 text-xs rounded-lg bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                      className="min-h-[36px] px-3 py-1 text-xs rounded-2xl bg-[#EDF2FA] dark:bg-[#131A26] text-[#1F1F1F] dark:text-[#E3E7EF] focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
                     >
                       <option value="included">plusbyG</option>
                       <option value="individual">Individual plan</option>
@@ -593,7 +592,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                         disabled={busyId === acct.id}
                         onChange={(next) => handleUpdateLinked(acct.id, { syncLibrary: next })}
                       />
-                      <span className="text-xs text-slate-600 dark:text-slate-400">Library</span>
+                      <span className="text-xs font-light text-[#444746] dark:text-[#B4BAC6]">Library</span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -605,7 +604,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                           handleUpdateLinked(acct.id, { consolidateBilling: next })
                         }
                       />
-                      <span className="text-xs text-slate-600 dark:text-slate-400">Billing</span>
+                      <span className="text-xs font-light text-[#444746] dark:text-[#B4BAC6]">Billing</span>
                     </div>
 
                     <button
@@ -613,7 +612,7 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
                       disabled={busyId === acct.id}
                       onClick={() => handleRemoveLinked(acct.id)}
                       aria-label={`Unlink ${acct.displayLabel}`}
-                      className="text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -625,99 +624,105 @@ export function ServicesView({ uid, bundle, onRefresh, onToast }: ServicesViewPr
         )}
       </section>
 
-      {/* Core SSO Services */}
-      {merged.length === 0 ? (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center">
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            No services match the selected filter.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
-          {merged.map(({ meta, record }) => {
-            const Icon = SERVICE_ICONS[meta.key];
-            return (
-              <div
-                key={meta.key}
-                className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
-              >
-                <div className="flex items-start gap-4 min-w-0 max-w-xl">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-slate-700 dark:text-slate-300">
-                    <Icon className="w-5 h-5" />
+      {/* Core SSO Services as M3 Expressive Segmented List */}
+      <section className="space-y-2.5">
+        <h2 className="px-2 text-sm font-medium text-[#444746] dark:text-[#B4BAC6]">
+          madebyG apps using Single Sign-On
+        </h2>
+
+        {merged.length === 0 ? (
+          <div className="m3-card p-10 text-center">
+            <p className="text-sm font-light text-[#5F6368] dark:text-[#9AA0A6]">
+              No services match the selected filter.
+            </p>
+          </div>
+        ) : (
+          <div className="m3-list-group">
+            {merged.map(({ meta, record }) => {
+              const Icon = SERVICE_ICONS[meta.key];
+              return (
+                <div
+                  key={meta.key}
+                  className="m3-list-item p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+                >
+                  <div className="flex items-start gap-4 min-w-0 max-w-xl">
+                    <div className="w-11 h-11 rounded-full bg-[#EDF2FA] dark:bg-[#232C3F] text-[#0052D4] dark:text-[#A8C7FA] flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <h3 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
+                          {meta.name}
+                        </h3>
+                        <span className="text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
+                          {meta.category}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed">
+                        {meta.description}
+                      </p>
+                      <p className="mt-2 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
+                        <a
+                          href={`https://${meta.portalUrl}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#0052D4] dark:text-[#A8C7FA] hover:underline font-medium"
+                        >
+                          {meta.portalUrl}
+                        </a>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span>{meta.dataScope}</span>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span>{record.lastUsedLabel}</span>
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                        {meta.name}
-                      </h2>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {meta.category}
+
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3 shrink-0 lg:border-l lg:border-[#E6EAF0] lg:dark:border-white/[0.08] lg:pl-6">
+                    <div className="flex items-center gap-2.5">
+                      <ToggleSwitch
+                        label={`Allow myG sign-in for ${meta.name}`}
+                        checked={record.enabled}
+                        disabled={busyId === `${record.id}_enabled`}
+                        onChange={(next) =>
+                          handleToggle(record.id, 'enabled', next, meta.name)
+                        }
+                      />
+                      <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E7EF] w-14">
+                        {record.enabled ? 'Active' : 'Paused'}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                      {meta.description}
-                    </p>
-                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                      <a
-                        href={`https://${meta.portalUrl}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#0066FF] dark:text-[#2E8BFF] hover:underline font-medium"
-                      >
-                        {meta.portalUrl}
-                      </a>
-                      <span className="mx-1.5" aria-hidden="true">·</span>
-                      <span>{meta.dataScope}</span>
-                      <span className="mx-1.5" aria-hidden="true">·</span>
-                      <span>{record.lastUsedLabel}</span>
-                    </p>
+
+                    <div className="flex items-center gap-2.5">
+                      <ToggleSwitch
+                        label={`Sync data for ${meta.name}`}
+                        checked={record.syncData}
+                        disabled={!record.enabled || busyId === `${record.id}_syncData`}
+                        onChange={(next) =>
+                          handleToggle(record.id, 'syncData', next, meta.name)
+                        }
+                      />
+                      <span className="text-xs font-light text-[#444746] dark:text-[#B4BAC6]">Sync</span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <ToggleSwitch
+                        label={`Allow notifications from ${meta.name}`}
+                        checked={record.notifications}
+                        disabled={!record.enabled || busyId === `${record.id}_notifications`}
+                        onChange={(next) =>
+                          handleToggle(record.id, 'notifications', next, meta.name)
+                        }
+                      />
+                      <span className="text-xs font-light text-[#444746] dark:text-[#B4BAC6]">Alerts</span>
+                    </div>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3 shrink-0 lg:border-l lg:border-slate-200 lg:dark:border-slate-800 lg:pl-6">
-                  <div className="flex items-center gap-2.5">
-                    <ToggleSwitch
-                      label={`Allow myG sign-in for ${meta.name}`}
-                      checked={record.enabled}
-                      disabled={busyId === `${record.id}_enabled`}
-                      onChange={(next) =>
-                        handleToggle(record.id, 'enabled', next, meta.name)
-                      }
-                    />
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 w-16">
-                      {record.enabled ? 'Active' : 'Paused'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <ToggleSwitch
-                      label={`Sync data for ${meta.name}`}
-                      checked={record.syncData}
-                      disabled={!record.enabled || busyId === `${record.id}_syncData`}
-                      onChange={(next) =>
-                        handleToggle(record.id, 'syncData', next, meta.name)
-                      }
-                    />
-                    <span className="text-xs text-slate-600 dark:text-slate-400">Sync</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <ToggleSwitch
-                      label={`Allow notifications from ${meta.name}`}
-                      checked={record.notifications}
-                      disabled={!record.enabled || busyId === `${record.id}_notifications`}
-                      onChange={(next) =>
-                        handleToggle(record.id, 'notifications', next, meta.name)
-                      }
-                    />
-                    <span className="text-xs text-slate-600 dark:text-slate-400">Alerts</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

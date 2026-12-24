@@ -1,5 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Camera,
+  Compass,
+  CreditCard,
+  Grid,
+  Home,
+  LayoutGrid,
+  Lock,
+  LogOut,
+  Mail,
+  Menu,
+  Music2,
+  Shield,
+  ShieldCheck,
+  SlidersHorizontal,
+  User as UserIcon,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
@@ -8,22 +28,7 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
-  User,
 } from 'firebase/auth';
-import {
-  ChevronDown,
-  CreditCard,
-  Grid,
-  Home,
-  Lock,
-  LogOut,
-  Menu,
-  Shield,
-  ShieldCheck,
-  User as UserIcon,
-  Users,
-  X,
-} from 'lucide-react';
 import { auth, googleProvider } from './lib/firebase';
 import {
   isAdminUser,
@@ -32,7 +37,14 @@ import {
   redeemAccessCardForPendingUser,
   submitLegacyAccountNotice,
 } from './lib/lulabService';
-import { AccountBundle, LegacyPlanId, NavSection, ThemePreference } from './types/lulab';
+import {
+  AccountBundle,
+  LegacyPlanId,
+  NavSection,
+  SERVICE_CATALOG,
+  ServiceKey,
+  ThemePreference,
+} from './types/lulab';
 import { LunaMark } from './components/LunaMark';
 import { SignInScreen } from './components/SignInScreen';
 import { PendingApprovalScreen } from './components/PendingApprovalScreen';
@@ -55,11 +67,20 @@ const BASE_NAV_ITEMS: Array<{
   { id: 'home', label: 'Home', icon: Home },
   { id: 'profile', label: 'Personal info', icon: UserIcon },
   { id: 'security', label: 'Security', icon: Shield },
-  { id: 'subscription', label: 'Subscription', icon: CreditCard },
-  { id: 'services', label: 'Connected services', icon: Grid },
-  { id: 'privacy', label: 'Privacy & data', icon: Lock },
+  { id: 'subscription', label: 'Payments & plan', icon: CreditCard },
+  { id: 'services', label: 'Connected apps', icon: Grid },
+  { id: 'privacy', label: 'Data & privacy', icon: Lock },
   { id: 'family', label: 'fambyG', icon: Users },
 ];
+
+const APP_LAUNCHER_ICONS: Partial<Record<ServiceKey, typeof Home>> = {
+  portal: LayoutGrid,
+  home: Home,
+  search: Compass,
+  music: Music2,
+  mail: Mail,
+  studio: SlidersHorizontal,
+};
 
 function applyThemeClass(theme: ThemePreference) {
   const root = document.documentElement;
@@ -109,7 +130,10 @@ export default function App() {
   const [section, setSection] = useState<NavSection>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [launcherOpen, setLauncherOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const launcherRef = useRef<HTMLDivElement | null>(null);
+
   const [toast, setToast] = useState<{
     id: number;
     text: string;
@@ -182,7 +206,6 @@ export default function App() {
         if (!active) return;
         const msg =
           error instanceof Error ? error.message : 'Unable to load your myG account.';
-        // If an invalid access card was supplied at signup, create the pending account instead
         if (signupOpts?.accessCard && msg.toLowerCase().includes('access card')) {
           try {
             const fallback = await loadOrCreateAccountBundle(user, {
@@ -222,17 +245,21 @@ export default function App() {
   }, [bundle?.account.theme]);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !launcherOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      if (accountMenuOpen && accountMenuRef.current && !accountMenuRef.current.contains(target)) {
         setAccountMenuOpen(false);
+      }
+      if (launcherOpen && launcherRef.current && !launcherRef.current.contains(target)) {
+        setLauncherOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountMenuOpen(false);
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        setLauncherOpen(false);
+      }
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -240,7 +267,7 @@ export default function App() {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, launcherOpen]);
 
   const refreshBundle = useCallback(async () => {
     if (!uid || !user) return;
@@ -351,6 +378,7 @@ export default function App() {
   const handleSignOut = async () => {
     try {
       setAccountMenuOpen(false);
+      setLauncherOpen(false);
       await signOut(auth);
       setSection('home');
       setMobileMenuOpen(false);
@@ -364,13 +392,14 @@ export default function App() {
     setSection(next);
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
+    setLauncherOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-[#0B0E14]">
-        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9] dark:bg-[#0E131D]">
+        <div className="flex items-center gap-3 text-[#444746] dark:text-[#B4BAC6]">
           <LunaMark className="w-8 h-8" />
           <span className="text-sm font-light">Loading myG...</span>
         </div>
@@ -415,33 +444,44 @@ export default function App() {
   // Approval gate for non-admin accounts awaiting owner verification or access card
   if (bundle && !admin && bundle.account.approvalStatus !== 'approved') {
     return (
-      <PendingApprovalScreen
-        email={user.email || bundle.account.accountEmail}
-        displayName={bundle.account.displayName}
-        status={bundle.account.approvalStatus}
-        emailVerified={user.emailVerified}
-        onRedeemCard={handleRedeemCardPending}
-        onCheckStatus={handleCheckApproval}
-        onResendVerification={handleResendVerification}
-        onSignOut={handleSignOut}
-        notice={pendingNotice}
-        error={pendingError}
-      />
+      <>
+        <PendingApprovalScreen
+          email={user.email || bundle.account.accountEmail}
+          displayName={bundle.account.displayName}
+          status={bundle.account.approvalStatus}
+          emailVerified={user.emailVerified}
+          onRedeemCard={handleRedeemCardPending}
+          onCheckStatus={handleCheckApproval}
+          onResendVerification={handleResendVerification}
+          onSignOut={handleSignOut}
+          notice={pendingNotice}
+          error={pendingError}
+        />
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </>
     );
   }
 
   const activeNav = navItems.find((item) => item.id === section) || navItems[0];
+  const displayName = bundle?.account.displayName || user.displayName || 'myG Member';
+  const firstName = displayName.split(/\s+/)[0] || 'there';
+  const avatarSrc = bundle?.account.avatarUrl || user.photoURL || '';
 
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="px-5 h-16 flex items-center gap-2.5 shrink-0">
+      <div className="px-6 h-16 flex items-center gap-2.5 shrink-0">
         <LunaMark className="w-8 h-8" />
-        <span className="font-display text-lg font-light tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
-          myG
-        </span>
+        <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+          <span className="font-display text-xl font-normal tracking-tight text-[#1F1F1F] dark:text-[#E3E7EF]">
+            myG
+          </span>
+          <span className="font-display text-lg font-light text-[#444746] dark:text-[#9AA0A6]">
+            Account
+          </span>
+        </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Account sections">
+      <nav className="flex-1 pr-3 pl-2 py-2 space-y-1 overflow-y-auto" aria-label="Account sections">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -450,59 +490,52 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => handleNavigate(item.id)}
-              className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm flex items-center gap-3 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`w-full min-h-[46px] px-4 py-2.5 rounded-full active:rounded-2xl text-sm flex items-center gap-3.5 transition-all duration-150 ease-[cubic-bezier(0.34,1.4,0.64,1)] cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-blue-50 text-blue-700 font-normal dark:bg-blue-500/15 dark:text-blue-400'
-                  : 'text-slate-500 font-light dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-slate-100'
+                  ? 'bg-[#D3E3FD] text-[#001D4F] font-medium dark:bg-[#0044B8] dark:text-[#D3E3FD]'
+                  : 'text-[#444746] font-light dark:text-[#B4BAC6] hover:bg-[#E1E7F0] dark:hover:bg-white/[0.06] hover:text-[#1F1F1F] dark:hover:text-[#E3E7EF]'
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600 dark:text-blue-400' : ''}`} strokeWidth={1.6} />
+              <Icon
+                className={`w-[18px] h-[18px] shrink-0 ${
+                  active ? 'text-[#0052D4] dark:text-[#D3E3FD]' : ''
+                }`}
+                strokeWidth={active ? 2 : 1.65}
+              />
               <span className="truncate">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-200/60 dark:border-slate-800/60 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <UserAvatar
-            src={bundle?.account.avatarUrl || user.photoURL || ''}
-            name={bundle?.account.displayName || user.displayName || 'myG Member'}
-            size="sm"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-normal text-slate-900 dark:text-slate-100 truncate">
-              {bundle?.account.displayName || user.displayName || 'myG Member'}
-            </p>
-            <p className="text-xs font-light text-slate-500 dark:text-slate-400 truncate">
-              {user.email}
-            </p>
-          </div>
-        </div>
+      <div className="px-5 py-4 shrink-0 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6] flex items-center justify-between">
+        <span>madebyG</span>
+        <span aria-hidden="true">·</span>
+        <span className="truncate">{user.email}</span>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex bg-[#FAFAFA] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 bg-white dark:bg-[#0E1219] border-r border-slate-200/70 dark:border-slate-800/70 z-30">
+    <div className="min-h-screen flex bg-[#F0F4F9] dark:bg-[#0E131D] text-[#1F1F1F] dark:text-[#E3E7EF]">
+      {/* Desktop Google Workspace / M3 Expressive Navigation Drawer */}
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#F0F4F9] dark:bg-[#0E131D] z-30">
         {renderSidebarContent()}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Modal Drawer */}
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/40"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-60 max-w-[82vw] bg-white dark:bg-[#0E1219] h-full border-r border-slate-200/70 dark:border-slate-800/70 flex flex-col">
+          <aside className="relative w-72 max-w-[84vw] bg-[#F0F4F9] dark:bg-[#131823] h-full rounded-r-[28px] flex flex-col shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute top-4 right-4 p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              className="absolute top-4 right-4 p-2 rounded-full text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E1E7F0] dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -511,15 +544,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-20 h-16 px-4 sm:px-10 bg-[#FAFAFA]/85 dark:bg-[#0B0E14]/85 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-4">
+      {/* Main Workspace Area */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        <header className="no-print sticky top-0 z-20 h-16 px-4 sm:px-8 bg-[#F0F4F9]/90 dark:bg-[#0E131D]/90 backdrop-blur-md flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="lg:hidden min-h-[42px] min-w-[42px] -ml-2 flex items-center justify-center rounded-full text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E1E7F0] dark:hover:bg-white/10 cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -527,148 +560,208 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate('home')}
-                className="font-display font-normal text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer hover:underline"
+                className="font-display font-normal text-[#1F1F1F] dark:text-[#E3E7EF] whitespace-nowrap shrink-0 cursor-pointer hover:underline"
               >
                 myG
               </button>
-              <span className="text-slate-300 dark:text-slate-700 shrink-0" aria-hidden="true">
+              <span className="text-[#8E918F] shrink-0" aria-hidden="true">
                 /
               </span>
-              <span className="text-slate-500 dark:text-slate-400 font-light truncate">
+              <span className="text-[#444746] dark:text-[#B4BAC6] font-light truncate">
                 {activeNav.label}
               </span>
             </div>
           </div>
 
-          <div className="relative shrink-0" ref={accountMenuRef}>
-            <button
-              type="button"
-              onClick={() => setAccountMenuOpen((prev) => !prev)}
-              aria-haspopup="menu"
-              aria-expanded={accountMenuOpen}
-              aria-label="Open account menu"
-              className="min-h-[40px] pl-1 pr-2 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-white/5 transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <UserAvatar
-                src={bundle?.account.avatarUrl || user.photoURL || ''}
-                name={bundle?.account.displayName || user.displayName || 'myG Member'}
-                size="sm"
-              />
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 transition-transform duration-150 ${
-                  accountMenuOpen ? 'rotate-180' : ''
-                }`}
-                strokeWidth={1.6}
-              />
-            </button>
-
-            {accountMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Account options"
-                className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-lg py-2 z-50"
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Google 9-Dot App Launcher */}
+            <div className="relative" ref={launcherRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setLauncherOpen((prev) => !prev);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={launcherOpen}
+                aria-label="madebyG apps"
+                className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[#444746] dark:text-[#B4BAC6] hover:bg-[#E1E7F0] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
               >
-                <div className="px-4 py-2.5 border-b border-slate-200/70 dark:border-slate-800/70 flex items-center gap-3">
-                  <UserAvatar
-                    src={bundle?.account.avatarUrl || user.photoURL || ''}
-                    name={bundle?.account.displayName || user.displayName || 'myG Member'}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {bundle?.account.displayName || user.displayName || 'myG Member'}
-                    </p>
-                    <p className="text-xs font-light text-slate-500 dark:text-slate-400 truncate">
-                      {user.email}
-                    </p>
+                <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                  <circle cx="5" cy="5" r="1.75" />
+                  <circle cx="12" cy="5" r="1.75" />
+                  <circle cx="19" cy="5" r="1.75" />
+                  <circle cx="5" cy="12" r="1.75" />
+                  <circle cx="12" cy="12" r="1.75" />
+                  <circle cx="19" cy="12" r="1.75" />
+                  <circle cx="5" cy="19" r="1.75" />
+                  <circle cx="12" cy="19" r="1.75" />
+                  <circle cx="19" cy="19" r="1.75" />
+                </svg>
+              </button>
+
+              {launcherOpen && (
+                <div
+                  role="menu"
+                  aria-label="madebyG apps"
+                  className="m3-spring-enter absolute right-0 mt-2 w-80 rounded-[28px] bg-[#E9EEF6] dark:bg-[#1E2636] p-2.5 shadow-2xl z-50"
+                >
+                  <div className="rounded-[22px] bg-white dark:bg-[#161D2B] p-3 grid grid-cols-3 gap-1.5">
+                    {SERVICE_CATALOG.map((svc) => {
+                      const Icon = APP_LAUNCHER_ICONS[svc.key] || LayoutGrid;
+                      return (
+                        <a
+                          key={svc.key}
+                          href={`https://${svc.portalUrl}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setLauncherOpen(false)}
+                          className="p-2.5 rounded-2xl hover:bg-[#EDF2FA] dark:hover:bg-[#232C3F] flex flex-col items-center gap-1.5 text-center transition-colors"
+                        >
+                          <div className="w-10 h-10 rounded-full bg-[#D3E3FD] dark:bg-[#0044B8] text-[#0052D4] dark:text-[#D3E3FD] flex items-center justify-center">
+                            <Icon className="w-4 h-4" strokeWidth={1.8} />
+                          </div>
+                          <span className="text-[11px] font-normal text-[#1F1F1F] dark:text-[#E3E7EF] truncate w-full">
+                            {svc.name}
+                          </span>
+                        </a>
+                      );
+                    })}
                   </div>
-                </div>
-
-                <div className="py-1.5">
                   <button
                     type="button"
-                    role="menuitem"
-                    onClick={() => handleNavigate('profile')}
-                    className="w-full px-4 py-2 text-left text-xs font-normal text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
+                    onClick={() => handleNavigate('services')}
+                    className="w-full mt-2 py-2 rounded-full text-xs font-medium text-[#0052D4] dark:text-[#A8C7FA] hover:bg-white/60 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                   >
-                    <UserIcon className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
-                    <span>Personal info &amp; photo</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleNavigate('security')}
-                    className="w-full px-4 py-2 text-left text-xs font-normal text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Shield className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
-                    <span>Security</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleNavigate('subscription')}
-                    className="w-full px-4 py-2 text-left text-xs font-normal text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <CreditCard className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
-                    <span>Subscription</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleNavigate('family')}
-                    className="w-full px-4 py-2 text-left text-xs font-normal text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Users className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
-                    <span>fambyG</span>
+                    Manage connected apps
                   </button>
                 </div>
+              )}
+            </div>
 
-                <div className="pt-1.5 mt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+            {/* Google-Style Account Switcher & Popover */}
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setLauncherOpen(false);
+                  setAccountMenuOpen((prev) => !prev);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                aria-label="Open myG account menu"
+                className="p-1 rounded-full hover:bg-[#E1E7F0] dark:hover:bg-white/[0.08] transition-colors cursor-pointer flex items-center justify-center"
+              >
+                <UserAvatar src={avatarSrc} name={displayName} size="sm" />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account options"
+                  className="m3-spring-enter absolute right-0 mt-2 w-80 rounded-[28px] bg-[#E9EEF6] dark:bg-[#1E2636] p-4 shadow-2xl z-50"
+                >
+                  <p className="text-center text-xs font-light text-[#444746] dark:text-[#B4BAC6] truncate">
+                    {user.email}
+                  </p>
+
+                  <div className="mt-3 flex flex-col items-center">
+                    <div className="relative">
+                      <UserAvatar src={avatarSrc} name={displayName} size="lg" expressiveFrame />
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate('profile')}
+                        aria-label="Change profile picture"
+                        className="absolute -bottom-0.5 -right-0.5 z-20 w-7 h-7 rounded-full bg-white dark:bg-[#161D2B] text-[#1F1F1F] dark:text-[#E3E7EF] shadow-md flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="mt-3 text-lg font-light text-[#1F1F1F] dark:text-[#E3E7EF]">
+                      Hi, {firstName}!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('profile')}
+                      className="m3-btn-outlined mt-3 min-h-[36px] px-5 py-1.5 text-xs"
+                    >
+                      Manage your myG Account
+                    </button>
+                  </div>
+
+                  <div className="mt-4 m3-list-group">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleNavigate('security')}
+                      className="m3-list-item m3-list-item-interactive px-4 py-3 text-left text-xs font-normal text-[#1F1F1F] dark:text-[#E3E7EF] flex items-center gap-3 cursor-pointer"
+                    >
+                      <Shield className="w-4 h-4 text-[#0066FF] dark:text-[#7CACF8]" strokeWidth={1.7} />
+                      <span>Security &amp; passkeys</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleNavigate('subscription')}
+                      className="m3-list-item m3-list-item-interactive px-4 py-3 text-left text-xs font-normal text-[#1F1F1F] dark:text-[#E3E7EF] flex items-center gap-3 cursor-pointer"
+                    >
+                      <CreditCard className="w-4 h-4 text-[#0066FF] dark:text-[#7CACF8]" strokeWidth={1.7} />
+                      <span>Payments &amp; plusbyG</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleNavigate('family')}
+                      className="m3-list-item m3-list-item-interactive px-4 py-3 text-left text-xs font-normal text-[#1F1F1F] dark:text-[#E3E7EF] flex items-center gap-3 cursor-pointer"
+                    >
+                      <Users className="w-4 h-4 text-[#0066FF] dark:text-[#7CACF8]" strokeWidth={1.7} />
+                      <span>fambyG household</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => void handleSignOut()}
-                    className="w-full px-4 py-2 text-left text-xs font-normal text-rose-700 dark:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 flex items-center gap-2.5 cursor-pointer"
+                    className="mt-3 w-full min-h-[42px] px-4 rounded-full bg-white dark:bg-[#161D2B] hover:bg-rose-50 dark:hover:bg-rose-950/35 text-xs font-medium text-[#1F1F1F] dark:text-[#E3E7EF] hover:text-rose-700 dark:hover:text-rose-300 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <LogOut className="w-4 h-4" strokeWidth={1.7} />
                     <span>Sign out</span>
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-10 py-10 sm:py-12">
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-10">
           {loadingBundle && !bundle ? (
             <div className="space-y-6 animate-pulse">
-              <div className="h-44 rounded-xl bg-slate-200 dark:bg-slate-800" />
-              <div className="h-12 max-w-xl rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-44 rounded-[28px] bg-[#E3E9F3] dark:bg-[#161D2B]" />
+              <div className="h-12 max-w-xl mx-auto rounded-full bg-[#E3E9F3] dark:bg-[#161D2B]" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
-                <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800" />
+                <div className="h-44 rounded-[28px] bg-[#E3E9F3] dark:bg-[#161D2B]" />
+                <div className="h-44 rounded-[28px] bg-[#E3E9F3] dark:bg-[#161D2B]" />
               </div>
             </div>
           ) : bundleError ? (
-            <div className="max-w-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <div className="max-w-lg m3-card p-8">
+              <h1 className="text-lg font-medium text-[#1F1F1F] dark:text-[#E3E7EF]">
                 Could not load your account
               </h1>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed break-words">
+              <p className="mt-2 text-sm font-light text-[#444746] dark:text-[#B4BAC6] leading-relaxed break-words">
                 {bundleError}
               </p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="mt-5 min-h-[40px] px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 dark:bg-blue-600 text-white cursor-pointer"
+                className="m3-btn-filled mt-5 cursor-pointer"
               >
                 Try again
               </button>
             </div>
           ) : bundle ? (
-            <>
+            <div key={section} className="m3-spring-enter">
               {section === 'home' && (
                 <HomeView bundle={bundle} onNavigate={handleNavigate} />
               )}
@@ -731,13 +824,29 @@ export default function App() {
                   onSelfUpdated={refreshBundle}
                 />
               )}
-            </>
+            </div>
           ) : null}
         </main>
 
-        <footer className="no-print px-4 sm:px-10 py-6 border-t border-slate-200/60 dark:border-slate-800/60 text-xs font-light text-slate-400 dark:text-slate-500">
-          <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
-            <span>myG · madebyG</span>
+        <footer className="no-print px-4 sm:px-8 lg:px-10 py-6 text-xs font-light text-[#5F6368] dark:text-[#9AA0A6]">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+            <span>madebyG · myG Account</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => handleNavigate('privacy')}
+                className="hover:text-[#1F1F1F] dark:hover:text-[#E3E7EF] cursor-pointer"
+              >
+                Privacy
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('security')}
+                className="hover:text-[#1F1F1F] dark:hover:text-[#E3E7EF] cursor-pointer"
+              >
+                Security
+              </button>
+            </div>
           </div>
         </footer>
       </div>
