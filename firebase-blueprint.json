@@ -1,0 +1,474 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core account settings, approval workflow state, and myG identity preferences owned by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Primary login email visible only to the owner and verified admin."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9._\\-]+$"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 65536
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "twoFactorEnabled": {
+          "type": "boolean"
+        },
+        "loginAlertsEnabled": {
+          "type": "boolean"
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["free", "plus", "studio", "family"]
+        },
+        "plusStorageTier": {
+          "type": "string",
+          "enum": ["200gb", "1tb"],
+          "description": "Storage capacity tier for plusbyG (200 GB included or 1 TB add-on)."
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Whether the user has been verified by the admin or redeemed a valid access card."
+        },
+        "plusGrantedByAdmin": {
+          "type": "boolean",
+          "description": "Whether plusbyG (all services unlocked) was granted by admin or access card."
+        },
+        "canSwitchToPlus": {
+          "type": "boolean",
+          "description": "Whether the admin permits this user to switch themselves to Plus/paid tiers."
+        },
+        "accessCardUsed": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "16-digit myG Access Card code used to bypass approval, or empty string."
+        },
+        "recoveryCodesGeneratedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountEmail",
+        "displayName",
+        "handle",
+        "avatarUrl",
+        "theme",
+        "language",
+        "timezone",
+        "twoFactorEnabled",
+        "loginAlertsEnabled",
+        "subscriptionPlan",
+        "billingCycle",
+        "approvalStatus",
+        "plusGrantedByAdmin",
+        "canSwitchToPlus",
+        "accessCardUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated PII, contact details, billing address, and privacy consent preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "recoveryEmail": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "country": { "type": "string", "maxLength": 64 },
+        "billingName": { "type": "string", "maxLength": 120 },
+        "billingAddress": { "type": "string", "maxLength": 240 },
+        "searchHistorySync": { "type": "boolean" },
+        "musicTasteSync": { "type": "boolean" },
+        "crossServiceRecs": { "type": "boolean" },
+        "analyticsSharing": { "type": "boolean" },
+        "securityEmails": { "type": "boolean" },
+        "productUpdates": { "type": "boolean" },
+        "marketingEmails": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "email", "recoveryEmail", "phone", "birthDate", "country",
+        "billingName", "billingAddress", "searchHistorySync", "musicTasteSync",
+        "crossServiceRecs", "analyticsSharing", "securityEmails",
+        "productUpdates", "marketingEmails", "createdAt", "updatedAt"
+      ]
+    },
+    "MusicAuthCredential": {
+      "title": "MusicAuthCredential",
+      "description": "Isolated music server login stored strictly in /users/{userId}/private/musicAuth so the Firebase-connected tunesbyG frontend can authenticate with the user's myG account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverUrl": { "type": "string", "minLength": 8, "maxLength": 256 },
+        "serverHost": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "password": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "assignedLibrary": { "type": "string", "maxLength": 80 },
+        "source": { "type": "string", "enum": ["provisioned", "linked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "serverUrl", "serverHost", "username", "password",
+        "assignedLibrary", "source", "createdAt", "updatedAt"
+      ]
+    },
+    "PlayerSettings": {
+      "title": "PlayerSettings",
+      "description": "Synced tunesbyG playback preferences stored at /users/{userId}/settings/player.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1 },
+        "muted": { "type": "boolean" },
+        "shuffle": { "type": "boolean" },
+        "repeatMode": { "type": "string", "enum": ["off", "all", "one"] },
+        "maxBitRate": { "type": "number", "minimum": 0, "maximum": 1411 },
+        "format": { "type": "string", "enum": ["raw", "mp3", "opus", "aac"] },
+        "scrobbleEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "volume", "muted", "shuffle", "repeatMode",
+        "maxBitRate", "format", "scrobbleEnabled", "updatedAt"
+      ]
+    },
+    "ListeningHistoryEntry": {
+      "title": "ListeningHistoryEntry",
+      "description": "Recently played track record for tunesbyG stored at /users/{userId}/history/{entryId}.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artist": { "type": "string", "maxLength": 200 },
+        "album": { "type": "string", "maxLength": 200 },
+        "albumId": { "type": "string", "maxLength": 128 },
+        "coverArt": { "type": "string", "maxLength": 256 },
+        "duration": { "type": "number", "minimum": 0, "maximum": 86400 },
+        "suffix": { "type": "string", "maxLength": 32 },
+        "bitRate": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "playedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "songId", "title", "artist", "album", "albumId",
+        "coverArt", "duration", "suffix", "bitRate", "playedAt"
+      ]
+    },
+    "PinnedMusicItem": {
+      "title": "PinnedMusicItem",
+      "description": "Pinned album, playlist, or artist in tunesbyG stored at /users/{userId}/pinned/{pinId}.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemType": { "type": "string", "enum": ["album", "playlist", "artist"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "coverArt": { "type": "string", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "itemId", "itemType", "title", "subtitle", "coverArt", "createdAt"
+      ]
+    },
+    "ConnectedService": {
+      "title": "ConnectedService",
+      "description": "SSO connection state and per-service permissions across madebyG applications.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceKey": { "type": "string", "enum": ["portal", "home", "search", "music", "mail", "drive", "studio"] },
+        "enabled": { "type": "boolean" },
+        "syncData": { "type": "boolean" },
+        "notifications": { "type": "boolean" },
+        "lastUsedLabel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "serviceKey", "enabled", "syncData", "notifications", "lastUsedLabel", "createdAt", "updatedAt"]
+    },
+    "LinkedServiceAccount": {
+      "title": "LinkedServiceAccount",
+      "description": "Separate legacy or standalone madebyG service logins linked to myG for unified library and subscription control.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceKey": { "type": "string", "enum": ["portal", "home", "search", "music", "mail", "drive", "studio"] },
+        "externalEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "librarySummary": { "type": "string", "maxLength": 120 },
+        "planStatus": { "type": "string", "enum": ["included", "individual", "legacy-free"] },
+        "syncLibrary": { "type": "boolean" },
+        "consolidateBilling": { "type": "boolean" },
+        "linkedDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "serviceKey", "externalEmail", "displayLabel", "librarySummary",
+        "planStatus", "syncLibrary", "consolidateBilling", "linkedDate", "createdAt", "updatedAt"
+      ]
+    },
+    "AccessCard": {
+      "title": "AccessCard",
+      "description": "Admin-issued 16-digit myG Access Cards that allow invited users to skip sign-up verification.",
+      "type": "object",
+      "properties": {
+        "cardNumber": { "type": "string", "minLength": 16, "maxLength": 16, "pattern": "^[0-9]{16}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grantsPlus": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "redeemed", "revoked"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "redeemedByUid": { "type": "string", "maxLength": 128 },
+        "redeemedByEmail": { "type": "string", "maxLength": 160 },
+        "redeemedAtLabel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cardNumber", "label", "grantsPlus", "status", "createdByUid",
+        "redeemedByUid", "redeemedByEmail", "redeemedAtLabel", "createdAt", "updatedAt"
+      ]
+    },
+    "LegacyGNetAccount": {
+      "title": "LegacyGNetAccount",
+      "description": "Legacy GNet accounts, plans (GNet GPremium, GPass GPremium, GNet GLabs), and active GNet services awaiting migration to myG.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "gnetHandle": { "type": "string", "maxLength": 40 },
+        "legacyPlan": { "type": "string", "enum": ["none", "gnet-gpremium", "gpass-gpremium", "gnet-glabs"] },
+        "gpassTier": { "type": "string", "enum": ["none", "tier1", "tier2", "tier3", "tier4"] },
+        "services": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "string", "maxLength": 60 }
+        },
+        "migrationStatus": { "type": "string", "enum": ["needs-update", "invited", "migrated"] },
+        "notes": { "type": "string", "maxLength": 240 },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "email", "name", "gnetHandle", "legacyPlan", "services",
+        "migrationStatus", "notes", "linkedUid", "submittedByUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "LegacyAuthCredential": {
+      "title": "LegacyAuthCredential",
+      "description": "Isolated old-domain login credential stored strictly in /legacyAccounts/{legacyId}/private/legacyAuth for legacy GNet accounts awaiting migration to myG.",
+      "type": "object",
+      "properties": {
+        "legacyId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "oldDomain": { "type": "string", "maxLength": 120 },
+        "legacyPassword": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["legacyId", "email", "oldDomain", "legacyPassword", "createdAt", "updatedAt"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Active browser or hardware session authorized with the user's myG login.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "browser": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 80 },
+        "lastActiveLabel": { "type": "string", "maxLength": 64 },
+        "isCurrent": { "type": "boolean" },
+        "trusted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deviceName", "browser", "location", "lastActiveLabel", "isCurrent", "trusted", "createdAt", "updatedAt"]
+    },
+    "SecurityPasskey": {
+      "title": "SecurityPasskey",
+      "description": "Registered WebAuthn passkey or hardware security key linked to the user's myG login.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "keyType": { "type": "string", "enum": ["platform", "security-key", "synced"] },
+        "lastUsedLabel": { "type": "string", "maxLength": 64 },
+        "credentialId": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "keyType", "lastUsedLabel", "createdAt", "updatedAt"]
+    },
+    "PaymentMethod": {
+      "title": "PaymentMethod",
+      "description": "Non-sensitive display metadata for a saved payment card.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brand": { "type": "string", "enum": ["Visa", "Mastercard", "Amex", "Discover"] },
+        "last4": { "type": "string", "minLength": 4, "maxLength": 4, "pattern": "^[0-9]{4}$" },
+        "expMonth": { "type": "number" },
+        "expYear": { "type": "number" },
+        "holderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "brand", "last4", "expMonth", "expYear", "holderName", "isDefault", "createdAt", "updatedAt"]
+    },
+    "BillingInvoice": {
+      "title": "BillingInvoice",
+      "description": "Subscription invoice record for myG billing history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "planName": { "type": "string", "maxLength": 64 },
+        "amountCents": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "status": { "type": "string", "enum": ["paid", "open", "refunded"] },
+        "issuedDate": { "type": "string", "maxLength": 32 },
+        "periodLabel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNumber", "planName", "amountCents", "currency", "status", "issuedDate", "periodLabel", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Member invited to share a myG Family subscription and household services.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["manager", "adult", "member"] },
+        "status": { "type": "string", "enum": ["active", "invited"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Core account profile, approval status, and plusbyG entitlement."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private documents: 'info' (PII/billing/privacy) and 'musicAuth' (MusicAuthCredential for tunesbyG auto-login)."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ConnectedService" },
+      "description": "Connected madebyG SSO service preferences."
+    },
+    "/users/{userId}/linkedAccounts/{linkId}": {
+      "schema": { "$ref": "#/entities/LinkedServiceAccount" },
+      "description": "Separate madebyG service logins linked to myG."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/DeviceSession" },
+      "description": "Authorized device sessions."
+    },
+    "/users/{userId}/passkeys/{passkeyId}": {
+      "schema": { "$ref": "#/entities/SecurityPasskey" },
+      "description": "Registered passkeys and security keys."
+    },
+    "/users/{userId}/paymentMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentMethod" },
+      "description": "Display-only masked payment card metadata."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/BillingInvoice" },
+      "description": "Billing history invoice entries."
+    },
+    "/users/{userId}/family/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family sharing members and invites."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/PlayerSettings" },
+      "description": "tunesbyG synced playback settings (docId = 'player')."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/ListeningHistoryEntry" },
+      "description": "tunesbyG listening history entries."
+    },
+    "/users/{userId}/pinned/{pinId}": {
+      "schema": { "$ref": "#/entities/PinnedMusicItem" },
+      "description": "tunesbyG pinned albums, playlists, and artists."
+    },
+    "/accessCards/{cardId}": {
+      "schema": { "$ref": "#/entities/AccessCard" },
+      "description": "Admin-issued 16-digit myG Access Cards for skipping sign-up approval."
+    },
+    "/legacyAccounts/{legacyId}": {
+      "schema": { "$ref": "#/entities/LegacyGNetAccount" },
+      "description": "Legacy GNet accounts, GPremium/GPass tier/GLabs plans, and services managed from the admin Legacy GNet tab."
+    },
+    "/legacyAccounts/{legacyId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/LegacyAuthCredential" },
+      "description": "Isolated old-domain login password (docId = 'legacyAuth') strictly readable only by verified admin or the linked account owner."
+    }
+  }
+}

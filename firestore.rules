@@ -1,0 +1,1060 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin strictly requires a verified email token matching the configured admin account
+    // or a trusted document inside /admins/{uid}.
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'higarretthere@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Owner check permits freshly created email/password accounts to submit their
+    // sign-up verification request and redeem an exact access card while keeping
+    // cross-tenant reads/writes completely blocked.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCardNumber(card) {
+      return card is string && card.size() == 16 && card.matches('^[0-9]{16}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isAtomicCardRedemption(cardId, grantsPlus) {
+      return isValidCardNumber(cardId)
+        && exists(/databases/$(database)/documents/accessCards/$(cardId))
+        && get(/databases/$(database)/documents/accessCards/$(cardId)).data.status == 'active'
+        && get(/databases/$(database)/documents/accessCards/$(cardId)).data.grantsPlus == grantsPlus
+        && getAfter(/databases/$(database)/documents/accessCards/$(cardId)).data.status == 'redeemed'
+        && getAfter(/databases/$(database)/documents/accessCards/$(cardId)).data.redeemedByUid == request.auth.uid;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.accountEmail is string
+        && data.accountEmail.size() <= 160
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.handle is string
+        && data.handle.size() >= 3
+        && data.handle.size() <= 32
+        && data.handle.matches('^[a-z0-9._\\-]+$')
+        && data.avatarUrl is string
+        && data.avatarUrl.size() <= 65536
+        && data.theme in ['light', 'dark', 'system']
+        && data.language is string
+        && data.language.size() >= 2
+        && data.language.size() <= 16
+        && data.timezone is string
+        && data.timezone.size() >= 2
+        && data.timezone.size() <= 64
+        && data.twoFactorEnabled is bool
+        && data.loginAlertsEnabled is bool
+        && data.subscriptionPlan in ['free', 'plus', 'studio', 'family']
+        && (!('plusStorageTier' in data) || data.plusStorageTier in ['200gb', '1tb'])
+        && data.billingCycle in ['monthly', 'annual']
+        && data.approvalStatus in ['pending', 'approved', 'rejected']
+        && data.plusGrantedByAdmin is bool
+        && data.canSwitchToPlus is bool
+        && data.accessCardUsed is string
+        && data.accessCardUsed.size() <= 32
+        && (!('recoveryCodesGeneratedAt' in data) || (data.recoveryCodesGeneratedAt is string && data.recoveryCodesGeneratedAt.size() <= 64))
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.email is string
+        && data.email.size() <= 160
+        && data.recoveryEmail is string
+        && data.recoveryEmail.size() <= 160
+        && data.phone is string
+        && data.phone.size() <= 32
+        && data.birthDate is string
+        && data.birthDate.size() <= 20
+        && data.country is string
+        && data.country.size() <= 64
+        && data.billingName is string
+        && data.billingName.size() <= 120
+        && data.billingAddress is string
+        && data.billingAddress.size() <= 240
+        && data.searchHistorySync is bool
+        && data.musicTasteSync is bool
+        && data.crossServiceRecs is bool
+        && data.analyticsSharing is bool
+        && data.securityEmails is bool
+        && data.productUpdates is bool
+        && data.marketingEmails is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMusicAuth(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.serverUrl is string
+        && data.serverUrl.size() >= 8
+        && data.serverUrl.size() <= 256
+        && data.serverUrl.matches('^https?://.+')
+        && data.serverHost is string
+        && data.serverHost.size() >= 1
+        && data.serverHost.size() <= 160
+        && data.username is string
+        && data.username.size() >= 2
+        && data.username.size() <= 80
+        && data.password is string
+        && data.password.size() >= 1
+        && data.password.size() <= 200
+        && data.assignedLibrary is string
+        && data.assignedLibrary.size() <= 80
+        && data.source in ['provisioned', 'linked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerSettings(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.volume is number
+        && data.volume >= 0
+        && data.volume <= 1
+        && data.muted is bool
+        && data.shuffle is bool
+        && data.repeatMode in ['off', 'all', 'one']
+        && data.maxBitRate is number
+        && data.maxBitRate >= 0
+        && data.maxBitRate <= 1411
+        && data.format in ['raw', 'mp3', 'opus', 'aac']
+        && data.scrobbleEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.songId is string
+        && data.songId.size() >= 1
+        && data.songId.size() <= 128
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.artist is string
+        && data.artist.size() <= 200
+        && data.album is string
+        && data.album.size() <= 200
+        && data.albumId is string
+        && data.albumId.size() <= 128
+        && data.coverArt is string
+        && data.coverArt.size() <= 256
+        && data.duration is number
+        && data.duration >= 0
+        && data.duration <= 86400
+        && data.suffix is string
+        && data.suffix.size() <= 32
+        && data.bitRate is number
+        && data.bitRate >= 0
+        && data.bitRate <= 10000
+        && data.playedAt is timestamp;
+    }
+
+    function isValidPinnedItem(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.itemId is string
+        && data.itemId.size() >= 1
+        && data.itemId.size() <= 128
+        && data.itemType in ['album', 'playlist', 'artist']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.subtitle is string
+        && data.subtitle.size() <= 200
+        && data.coverArt is string
+        && data.coverArt.size() <= 256
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConnectedService(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.serviceKey in ['portal', 'home', 'search', 'music', 'mail', 'drive', 'studio']
+        && data.enabled is bool
+        && data.syncData is bool
+        && data.notifications is bool
+        && data.lastUsedLabel is string
+        && data.lastUsedLabel.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLinkedAccount(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.serviceKey in ['portal', 'home', 'search', 'music', 'mail', 'drive', 'studio']
+        && data.externalEmail is string
+        && data.externalEmail.size() >= 3
+        && data.externalEmail.size() <= 160
+        && data.displayLabel is string
+        && data.displayLabel.size() >= 1
+        && data.displayLabel.size() <= 80
+        && data.librarySummary is string
+        && data.librarySummary.size() <= 120
+        && data.planStatus in ['included', 'individual', 'legacy-free']
+        && data.syncLibrary is bool
+        && data.consolidateBilling is bool
+        && data.linkedDate is string
+        && data.linkedDate.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessCard(data, cardId) {
+      return data.cardNumber is string
+        && data.cardNumber == cardId
+        && isValidCardNumber(data.cardNumber)
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && data.grantsPlus is bool
+        && data.status in ['active', 'redeemed', 'revoked']
+        && data.createdByUid is string
+        && data.createdByUid.size() <= 128
+        && data.createdByUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.redeemedByUid is string
+        && data.redeemedByUid.size() <= 128
+        && data.redeemedByEmail is string
+        && data.redeemedByEmail.size() <= 160
+        && data.redeemedAtLabel is string
+        && data.redeemedAtLabel.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegacyAccount(data) {
+      return data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.gnetHandle is string
+        && data.gnetHandle.size() <= 40
+        && data.legacyPlan in ['none', 'gnet-gpremium', 'gpass-gpremium', 'gnet-glabs']
+        && (!('gpassTier' in data) || data.gpassTier in ['none', 'tier1', 'tier2', 'tier3', 'tier4'])
+        && data.services is list
+        && data.services.size() <= 12
+        && data.migrationStatus in ['needs-update', 'invited', 'migrated']
+        && data.notes is string
+        && data.notes.size() <= 240
+        && data.linkedUid is string
+        && data.linkedUid.size() <= 128
+        && data.submittedByUid is string
+        && data.submittedByUid.size() >= 1
+        && data.submittedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegacyAuth(data, legacyId) {
+      return data.legacyId is string
+        && data.legacyId == legacyId
+        && data.legacyId.size() <= 128
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.oldDomain is string
+        && data.oldDomain.size() <= 120
+        && data.legacyPassword is string
+        && data.legacyPassword.size() >= 1
+        && data.legacyPassword.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.deviceName is string
+        && data.deviceName.size() >= 1
+        && data.deviceName.size() <= 80
+        && data.browser is string
+        && data.browser.size() <= 80
+        && data.location is string
+        && data.location.size() <= 80
+        && data.lastActiveLabel is string
+        && data.lastActiveLabel.size() <= 64
+        && data.isCurrent is bool
+        && data.trusted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPasskey(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && data.keyType in ['platform', 'security-key', 'synced']
+        && data.lastUsedLabel is string
+        && data.lastUsedLabel.size() <= 64
+        && (!('credentialId' in data) || (data.credentialId is string && data.credentialId.size() >= 1 && data.credentialId.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentMethod(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.brand in ['Visa', 'Mastercard', 'Amex', 'Discover']
+        && data.last4 is string
+        && data.last4.size() == 4
+        && data.last4.matches('^[0-9]{4}$')
+        && data.expMonth is number
+        && data.expMonth >= 1
+        && data.expMonth <= 12
+        && data.expYear is number
+        && data.expYear >= 2024
+        && data.expYear <= 2060
+        && data.holderName is string
+        && data.holderName.size() >= 1
+        && data.holderName.size() <= 80
+        && data.isDefault is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.invoiceNumber is string
+        && data.invoiceNumber.size() >= 4
+        && data.invoiceNumber.size() <= 32
+        && data.invoiceNumber.matches('^[A-Z0-9\\-]+$')
+        && data.planName is string
+        && data.planName.size() >= 1
+        && data.planName.size() <= 64
+        && data.amountCents is number
+        && data.amountCents >= 0
+        && data.amountCents <= 500000
+        && data.currency == 'USD'
+        && data.status in ['paid', 'open', 'refunded']
+        && data.issuedDate is string
+        && data.issuedDate.size() >= 1
+        && data.issuedDate.size() <= 32
+        && data.periodLabel is string
+        && data.periodLabel.size() >= 1
+        && data.periodLabel.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMember(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.role in ['manager', 'adult', 'member']
+        && data.status in ['active', 'invited']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // myG Access Cards — only admins can list or create/revoke.
+    // Signed-in users can look up an exact 16-digit card number and atomically redeem it once.
+    match /accessCards/{cardId} {
+      allow get: if isValidCardNumber(cardId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidCardNumber(cardId)
+        && isValidAccessCard(incoming(), cardId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().redeemedByUid == ''
+        && incoming().redeemedByEmail == ''
+        && incoming().keys().hasAll([
+          'cardNumber', 'label', 'grantsPlus', 'status', 'createdByUid',
+          'redeemedByUid', 'redeemedByEmail', 'redeemedAtLabel', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'cardNumber', 'label', 'grantsPlus', 'status', 'createdByUid',
+          'redeemedByUid', 'redeemedByEmail', 'redeemedAtLabel', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCardNumber(cardId)
+        && isValidAccessCard(incoming(), cardId)
+        && incoming().cardNumber == existing().cardNumber
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().grantsPlus == existing().grantsPlus
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can revoke active cards or update label
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'status', 'updatedAt']))
+          ||
+          // Tier 2: Any signed-in user redeeming an active card atomically
+          (
+            isSignedIn()
+            && existing().status == 'active'
+            && incoming().status == 'redeemed'
+            && incoming().redeemedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'redeemedByUid', 'redeemedByEmail', 'redeemedAtLabel', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidCardNumber(cardId) && isAdmin();
+    }
+
+    // Legacy GNet accounts and plans (GNet GPremium, GPass GPremium, GNet GLabs).
+    // Admins manage all legacy records (including pre-existing GNet accounts not yet on myG).
+    // Signed-in users can read/submit only their own legacy migration record.
+    match /legacyAccounts/{legacyId} {
+      allow get: if isValidId(legacyId)
+        && (isAdmin() || (isSignedIn() && resource.data.linkedUid == request.auth.uid));
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+      allow create: if isValidId(legacyId)
+        && isSignedIn()
+        && isValidLegacyAccount(incoming())
+        && incoming().keys().hasAll([
+          'email', 'name', 'gnetHandle', 'legacyPlan', 'services',
+          'migrationStatus', 'notes', 'linkedUid', 'submittedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'email', 'name', 'gnetHandle', 'legacyPlan', 'gpassTier', 'services',
+          'migrationStatus', 'notes', 'linkedUid', 'submittedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().linkedUid == request.auth.uid
+            && incoming().submittedByUid == request.auth.uid
+            && incoming().migrationStatus == 'needs-update'
+          )
+        );
+      allow update: if isValidId(legacyId)
+        && isValidLegacyAccount(incoming())
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isSignedIn()
+            && existing().linkedUid == request.auth.uid
+            && incoming().linkedUid == request.auth.uid
+            && incoming().legacyPlan == existing().legacyPlan
+            && incoming().services == existing().services
+            && incoming().diff(existing()).affectedKeys().hasOnly(['migrationStatus', 'updatedAt'])
+            && incoming().migrationStatus == 'migrated'
+          )
+        );
+      allow delete: if isValidId(legacyId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(legacyId)
+          && docId == 'legacyAuth'
+          && (
+            isAdmin()
+            || (
+              isSignedIn()
+              && exists(/databases/$(database)/documents/legacyAccounts/$(legacyId))
+              && get(/databases/$(database)/documents/legacyAccounts/$(legacyId)).data.linkedUid == request.auth.uid
+            )
+          );
+        allow list: if false;
+        allow create: if isValidId(legacyId)
+          && docId == 'legacyAuth'
+          && isAdmin()
+          && isValidLegacyAuth(incoming(), legacyId)
+          && incoming().keys().hasAll([
+            'legacyId', 'email', 'oldDomain', 'legacyPassword', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'legacyId', 'email', 'oldDomain', 'legacyPassword', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(legacyId)
+          && docId == 'legacyAuth'
+          && isAdmin()
+          && isValidLegacyAuth(incoming(), legacyId)
+          && incoming().legacyId == existing().legacyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'oldDomain', 'legacyPassword', 'updatedAt'
+          ]);
+        allow delete: if isValidId(legacyId) && docId == 'legacyAuth' && isAdmin();
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll([
+          'ownerId', 'accountEmail', 'displayName', 'handle', 'avatarUrl', 'theme',
+          'language', 'timezone', 'twoFactorEnabled', 'loginAlertsEnabled',
+          'subscriptionPlan', 'billingCycle', 'approvalStatus', 'plusGrantedByAdmin',
+          'canSwitchToPlus', 'accessCardUsed', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'accountEmail', 'displayName', 'handle', 'avatarUrl', 'theme',
+          'language', 'timezone', 'twoFactorEnabled', 'loginAlertsEnabled',
+          'subscriptionPlan', 'plusStorageTier', 'billingCycle', 'approvalStatus', 'plusGrantedByAdmin',
+          'canSwitchToPlus', 'accessCardUsed', 'recoveryCodesGeneratedAt', 'onboardingCompleted', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().approvalStatus == 'pending'
+            && incoming().plusGrantedByAdmin == false
+            && incoming().canSwitchToPlus == false
+            && incoming().subscriptionPlan == 'free'
+            && incoming().accessCardUsed == ''
+          )
+          || (
+            incoming().approvalStatus == 'approved'
+            && incoming().canSwitchToPlus == incoming().plusGrantedByAdmin
+            && (
+              (incoming().plusGrantedByAdmin == true && incoming().subscriptionPlan == 'plus')
+              || (incoming().plusGrantedByAdmin == false && incoming().subscriptionPlan == 'free')
+            )
+            && isAtomicCardRedemption(incoming().accessCardUsed, incoming().plusGrantedByAdmin)
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin managing verification status, Plus entitlement, Plus-switch permission, or legacy backfill
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountEmail', 'approvalStatus', 'plusGrantedByAdmin', 'canSwitchToPlus', 'accessCardUsed', 'subscriptionPlan', 'plusStorageTier', 'updatedAt'
+            ])
+          )
+          ||
+          // Tier 2: Account owner updating profile, security, billing cycle, legacy backfill, or redeeming a card
+          (
+            isOwner(userId)
+            && (
+              (
+                (!('approvalStatus' in existing()) || !('canSwitchToPlus' in existing()))
+                && incoming().canSwitchToPlus == false
+                && (
+                  (
+                    !('approvalStatus' in existing())
+                    && incoming().approvalStatus == 'pending'
+                    && incoming().plusGrantedByAdmin == false
+                    && incoming().accessCardUsed == ''
+                  )
+                  ||
+                  (
+                    'approvalStatus' in existing()
+                    && incoming().approvalStatus == existing().approvalStatus
+                    && incoming().plusGrantedByAdmin == existing().plusGrantedByAdmin
+                    && incoming().accessCardUsed == existing().accessCardUsed
+                  )
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'accountEmail', 'approvalStatus', 'plusGrantedByAdmin', 'canSwitchToPlus', 'accessCardUsed', 'updatedAt'
+                ])
+              )
+              ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'avatarUrl', 'theme', 'language', 'timezone', 'onboardingCompleted', 'updatedAt'])
+              ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'twoFactorEnabled', 'loginAlertsEnabled', 'onboardingCompleted', 'updatedAt'])
+              ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['twoFactorEnabled', 'loginAlertsEnabled', 'recoveryCodesGeneratedAt', 'updatedAt'])
+              ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['subscriptionPlan', 'plusStorageTier', 'billingCycle', 'updatedAt'])
+                && (
+                  incoming().subscriptionPlan == existing().subscriptionPlan
+                  || incoming().subscriptionPlan == 'free'
+                  || existing().canSwitchToPlus == true
+                  || existing().plusGrantedByAdmin == true
+                )
+                && (
+                  !('plusStorageTier' in incoming())
+                  || incoming().plusStorageTier == '200gb'
+                  || incoming().subscriptionPlan == 'plus'
+                  || existing().plusGrantedByAdmin == true
+                )
+              )
+              ||
+              (
+                existing().approvalStatus == 'pending'
+                && incoming().approvalStatus == 'approved'
+                && incoming().canSwitchToPlus == incoming().plusGrantedByAdmin
+                && isAtomicCardRedemption(incoming().accessCardUsed, incoming().plusGrantedByAdmin)
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'approvalStatus', 'accessCardUsed', 'plusGrantedByAdmin', 'canSwitchToPlus', 'subscriptionPlan', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            (
+              isOwner(userId)
+              && docId == 'info'
+              && isValidPrivateInfo(incoming(), userId)
+              && incoming().keys().hasAll([
+                'ownerId', 'email', 'recoveryEmail', 'phone', 'birthDate', 'country',
+                'billingName', 'billingAddress', 'searchHistorySync', 'musicTasteSync',
+                'crossServiceRecs', 'analyticsSharing', 'securityEmails',
+                'productUpdates', 'marketingEmails', 'createdAt', 'updatedAt'
+              ])
+              && incoming().keys().hasOnly([
+                'ownerId', 'email', 'recoveryEmail', 'phone', 'birthDate', 'country',
+                'billingName', 'billingAddress', 'searchHistorySync', 'musicTasteSync',
+                'crossServiceRecs', 'analyticsSharing', 'securityEmails',
+                'productUpdates', 'marketingEmails', 'createdAt', 'updatedAt'
+              ])
+            )
+            ||
+            (
+              (isOwner(userId) || isAdmin())
+              && docId == 'musicAuth'
+              && isValidMusicAuth(incoming(), userId)
+              && incoming().keys().hasAll([
+                'ownerId', 'serverUrl', 'serverHost', 'username', 'password',
+                'assignedLibrary', 'source', 'createdAt', 'updatedAt'
+              ])
+              && incoming().keys().hasOnly([
+                'ownerId', 'serverUrl', 'serverHost', 'username', 'password',
+                'assignedLibrary', 'source', 'createdAt', 'updatedAt'
+              ])
+            )
+          );
+        allow update: if isValidId(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            (
+              isOwner(userId)
+              && docId == 'info'
+              && isValidPrivateInfo(incoming(), userId)
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['recoveryEmail', 'phone', 'birthDate', 'country', 'updatedAt'])
+                ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['billingName', 'billingAddress', 'updatedAt'])
+                ||
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'searchHistorySync', 'musicTasteSync', 'crossServiceRecs',
+                  'analyticsSharing', 'securityEmails', 'productUpdates',
+                  'marketingEmails', 'updatedAt'
+                ])
+                ||
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'recoveryEmail', 'phone', 'birthDate', 'country',
+                  'searchHistorySync', 'musicTasteSync', 'crossServiceRecs',
+                  'analyticsSharing', 'securityEmails', 'productUpdates',
+                  'marketingEmails', 'updatedAt'
+                ])
+              )
+            )
+            ||
+            (
+              (isOwner(userId) || isAdmin())
+              && docId == 'musicAuth'
+              && isValidMusicAuth(incoming(), userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'serverUrl', 'serverHost', 'username', 'password',
+                'assignedLibrary', 'source', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && (docId == 'info' || docId == 'musicAuth') && (isOwner(userId) || isAdmin());
+      }
+
+      match /services/{serviceId} {
+        allow get: if isValidId(userId) && isValidId(serviceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(serviceId)
+          && isValidConnectedService(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'serviceKey', 'enabled', 'syncData', 'notifications',
+            'lastUsedLabel', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'serviceKey', 'enabled', 'syncData', 'notifications',
+            'lastUsedLabel', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(serviceId)
+          && isValidConnectedService(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().serviceKey == existing().serviceKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'syncData', 'notifications', 'lastUsedLabel', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(serviceId) && isOwner(userId);
+      }
+
+      match /linkedAccounts/{linkId} {
+        allow get: if isValidId(userId) && isValidId(linkId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(linkId)
+          && isValidLinkedAccount(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'serviceKey', 'externalEmail', 'displayLabel', 'librarySummary',
+            'planStatus', 'syncLibrary', 'consolidateBilling', 'linkedDate', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'serviceKey', 'externalEmail', 'displayLabel', 'librarySummary',
+            'planStatus', 'syncLibrary', 'consolidateBilling', 'linkedDate', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(linkId)
+          && isValidLinkedAccount(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().serviceKey == existing().serviceKey
+          && incoming().externalEmail == existing().externalEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayLabel', 'librarySummary', 'planStatus', 'syncLibrary', 'consolidateBilling', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(linkId) && isOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'deviceName', 'browser', 'location', 'lastActiveLabel',
+            'isCurrent', 'trusted', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'deviceName', 'browser', 'location', 'lastActiveLabel',
+            'isCurrent', 'trusted', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['trusted', 'lastActiveLabel', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /passkeys/{passkeyId} {
+        allow get: if isValidId(userId) && isValidId(passkeyId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(passkeyId)
+          && isValidPasskey(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'label', 'keyType', 'lastUsedLabel', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'label', 'keyType', 'lastUsedLabel', 'credentialId', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(passkeyId)
+          && isValidPasskey(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().keyType == existing().keyType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'lastUsedLabel', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(passkeyId) && isOwner(userId);
+      }
+
+      match /paymentMethods/{methodId} {
+        allow get: if isValidId(userId) && isValidId(methodId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(methodId)
+          && isValidPaymentMethod(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'brand', 'last4', 'expMonth', 'expYear',
+            'holderName', 'isDefault', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'brand', 'last4', 'expMonth', 'expYear',
+            'holderName', 'isDefault', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(methodId)
+          && isValidPaymentMethod(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().brand == existing().brand
+          && incoming().last4 == existing().last4
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isDefault', 'holderName', 'expMonth', 'expYear', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(methodId) && isOwner(userId);
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(userId) && isValidId(invoiceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'invoiceNumber', 'planName', 'amountCents', 'currency',
+            'status', 'issuedDate', 'periodLabel', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'invoiceNumber', 'planName', 'amountCents', 'currency',
+            'status', 'issuedDate', 'periodLabel', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId)
+          && existing().status != 'refunded'
+          && incoming().ownerId == existing().ownerId
+          && incoming().invoiceNumber == existing().invoiceNumber
+          && incoming().amountCents == existing().amountCents
+          && incoming().currency == existing().currency
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(invoiceId) && isOwner(userId);
+      }
+
+      match /family/{memberId} {
+        allow get: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(memberId)
+          && isValidFamilyMember(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt'
+          ])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(memberId)
+          && isValidFamilyMember(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'status', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isValidId(userId) && isValidId(memberId) && isOwner(userId);
+      }
+
+      // tunesbyG synced playback settings (docId == 'player' only)
+      match /settings/{docId} {
+        allow get: if isValidId(userId) && docId == 'player' && isOwner(userId);
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'player'
+          && isValidPlayerSettings(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'volume', 'muted', 'shuffle', 'repeatMode',
+            'maxBitRate', 'format', 'scrobbleEnabled', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'volume', 'muted', 'shuffle', 'repeatMode',
+            'maxBitRate', 'format', 'scrobbleEnabled', 'updatedAt'
+          ])
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'player'
+          && isValidPlayerSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'volume', 'muted', 'shuffle', 'repeatMode',
+            'maxBitRate', 'format', 'scrobbleEnabled', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && docId == 'player';
+      }
+
+      // tunesbyG listening history
+      match /history/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'songId', 'title', 'artist', 'album', 'albumId',
+            'coverArt', 'duration', 'suffix', 'bitRate', 'playedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'songId', 'title', 'artist', 'album', 'albumId',
+            'coverArt', 'duration', 'suffix', 'bitRate', 'playedAt'
+          ])
+          && incoming().playedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().playedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'songId', 'title', 'artist', 'album', 'albumId',
+            'coverArt', 'duration', 'suffix', 'bitRate', 'playedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+      }
+
+      // tunesbyG pinned albums, playlists, and artists
+      match /pinned/{pinId} {
+        allow get: if isValidId(userId) && isValidId(pinId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(pinId)
+          && isValidPinnedItem(incoming(), userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'itemId', 'itemType', 'title', 'subtitle', 'coverArt', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'itemId', 'itemType', 'title', 'subtitle', 'coverArt', 'createdAt'
+          ])
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(pinId)
+          && isValidPinnedItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'itemId', 'itemType', 'title', 'subtitle', 'coverArt', 'createdAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(pinId);
+      }
+    }
+  }
+}

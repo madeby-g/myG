@@ -1,0 +1,6 @@
+{
+  "name": "MyLuLab",
+  "description": "Manage your unified myG login, security preferences, subscriptions, connected madebyG services, and privacy settings in one place.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
